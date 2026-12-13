@@ -91,6 +91,7 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
     it (close it or restart DSH); `session-running` → a turn is still running; `not-archived` → retry shortly.
 - Titles can be filtered from the toolbar; filtering matches titles only and hides empty groups.
 - **Right-click a Session row** to open the same menu as the `⋯` button (the browser menu is suppressed).
+- **Pinned Sessions** show a small pin marker next to the title; every row-menu entry carries its own line icon.
 
 #### Toolbar
 - Filter input, "show archived" toggle (persisted), refresh data, reload page.
@@ -246,6 +247,7 @@ MIT © 2026 Cai Zixin
     `not-archived` → 稍后再试。
 - 工具栏过滤只匹配标题；过滤后空分组不显示。
 - **右键会话行**直接打开和 `⋯` 完全相同的菜单（屏蔽浏览器默认菜单）。
+- **置顶会话**会在标题旁显示小图钉标记；行菜单每一项都带对应的线性图标。
 
 #### 工具栏
 - 标题过滤输入框、显示归档开关（持久化）、刷新数据、重新加载页面。
