@@ -1,36 +1,294 @@
-# dsh-sidebar-groups（侧栏三级分组）
+# dsh-sidebar-group-tree
+
+> DSH 0.3 sidebar plugin — Workspace → group → Session, with archive/delete/refresh in place.
+> DSH 0.3 侧栏插件 —— 工作区 → 分组 → 会话三级列表，归档/删除/刷新齐全。
+
+[English](#english) · [中文](#中文)
+
+---
 
 ## English
 
-A DeepSeek Harness (DSH) 0.3.0-rc.1 Web GUI plugin that turns the sidebar's Workspace → Session browser into a three-level **Workspace → group → Session** tree. It shadows the shipped `sidebar.workspaces` occupant with a lower-priority registration, so the official `ui-workspace` services stay mounted; per-Workspace groups live in one Host-side JSON file, and the row menu offers open / archive / file-into-group / archive-and-delete / permanent-delete plus refresh controls.
+### What it is
 
-把 DSH 官方侧栏的“工作区 → 会话”浏览区换成 **工作区 → 分组 → 会话** 三级列表，兼容 DSH `0.3.0-rc.1`。
+`dsh-sidebar-group-tree` is a Web GUI plugin for **DeepSeek Harness 0.3.0-rc.1** that replaces the sidebar's
+flat *Workspace → Session* browser with a three-level tree:
 
-## 它是怎么接进去的
+```
+Workspace            (official workspace list, unchanged)
+└─ group             (your own folders, per Workspace)
+   └─ Session        (official sessions, with status, time, and actions)
+```
 
-DSH 的 `sidebar.workspaces` 是一个 **single slot**：多个注册按 priority 从低到高竞争同一个格子，**priority 最低的渲染**，同优先级会直接报错。官方 `ui-workspace` 用默认优先级 0 注册浏览区；本插件用 `priority: -1` 注册自己的浏览区，因此：
+Everything the official browser does stays available — this plugin only changes how the list is drawn and
+where Sessions are grouped. The package name inside the repository is `dsh-sidebar-groups`.
 
-- 官方 `ui-workspace` 行**仍然加载**，`ctx.uiWorkspace`、`workspaces`、会话右键菜单等官方服务都还在；
-- 只有它的**浏览器视图**被本插件影射（shadow）掉，换成三级列表。
+### Why it exists
 
-## 功能
+The stock sidebar lists every Session under its Workspace. Once a Workspace holds dozens of conversations
+(preparation notes, framework notes, plugin debugging, different apps…) the list becomes a pile. This plugin
+adds named groups inside each Workspace, keeps the official Workspace membership as the source of truth, and
+adds the missing per-row actions (archive, unarchive, delete) without taking over any official service.
 
-- 工作区行：折叠/展开、计数、悬停菜单（新建会话、新建分组）；
-- 分组行（每个工作区各一套）：新建 / 重命名 / 删除 / 折叠、计数；
-- 会话行：状态点、标题、相对时间、悬停“⋯”菜单（打开、归档/取消归档、归入分组、取消归组、永久删除）；
-- 顶部：标题过滤、显示已归档开关、刷新分组数据。
-- “显示已归档”的选择会存进分组文档（`preferences.showArchived`），重启后自动恢复。
-- 顶部工具栏右侧两个小按钮：**⟳ 刷新数据**（重新拉取 Host 会话列表 + 重读分组文件，不重载页面）、**↻ 重新加载页面**（等价于浏览器刷新，不用重启应用；插件相关改动通常按一下这个就够）。
+### Highlights
 
-分组归属存于 `<DSH_HOME>/dsh-sidebar-groups/groups.v1.json`（Host 精确 Fetch 路由 `/api/sidebar-groups`，GET/POST，校验 + 原子写）。归档/置顶/新建会话/删除仍走官方 Host 服务；删除用的是 `dsh-session-delete` 的 `/api/session.delete` 路由（若没装该插件，菜单项会提示而不会损坏数据）。
+- **Non-invasive shadowing.** It registers a *lower-priority* occupant (`priority: -1`) of the single
+  `sidebar.workspaces` slot. The official `ui-workspace` occupant stays registered at priority `0` and every
+  official Host service keeps running (session store, Workspace registry, dialogs, directory flow). If this
+  plugin throws while rendering or is disabled, DSH falls back to the official browser automatically.
+- **Per-Workspace groups.** Groups belong to one Workspace; the same group name can exist in different
+  Workspaces. Sessions keep their official Workspace membership — grouping never moves a Session between
+  Workspaces.
+- **Three kinds of rows.** Named groups, a **Ungrouped** bucket, and an **Archived** bucket (shown only while
+  "show archived" is on). Empty buckets stay hidden.
+- **Every action in the row menu.** Open, archive / unarchive, file into a group, remove from a group, and
+  permanent delete (for unarchived Sessions the delete item is *Archive and delete permanently*).
+- **Persisted view preference.** The "show archived" checkbox is stored in the group document
+  (`preferences.showArchived`) and restored after a reload or an app restart.
+- **Refresh without restarting.** The toolbar has two buttons: **⟳ refresh data** (asks the Host for a fresh
+  Session list and re-reads the group document — no page reload) and **↻ reload page** (full reload, no need
+  to quit and restart DeepSeek Harness).
+- **Host-side document, not browser storage.** Groups are read/written through one exact Fetch route
+  (`/api/sidebar-groups`) by a Host plugin, validated and written atomically to a JSON file under DSH_HOME.
+  Nothing depends on `localStorage` or on the changing Web GUI port.
+- **Safe failure modes.** A corrupt or unreadable document degrades to an empty document with warnings shown
+  in the sidebar instead of breaking the browser; a refused delete explains the Host error code in Chinese/English.
+- **Small and dependency-free.** No bundled React copy (uses the page's shared module table), no icon library,
+  theme variables only, English and Chinese strings built in.
 
-## 已知边界
+### Features in detail
 
-- 接管视图意味着**官方浏览区的子槽位不渲染**（行尾 action、schedule 时钟标记等外部注入的行装饰不会出现）；工作区树形嵌套、拖拽排序、搜索、批量操作这些官方交互也未实现。
-- 折叠状态只保存在当前页面内存里，刷新后展开。
-- 分组是查看层数据：不移动文件、不改会话工作区、不碰会话日志；删组只清归属。
-- 渲染异常时浏览区为空（槽位条目崩溃会 abdicate），停用插件立即恢复官方浏览区。
+#### Workspace rows
+- Fold / unfold the Workspace.
+- **＋** starts a new conversation in that Workspace (official create path).
+- Create a group in that Workspace; names are trimmed, limited to 80 characters, and may not duplicate another
+  group in the same Workspace.
 
-## 卸载
+#### Group rows
+- Fold / unfold, with a live count of visible Sessions.
+- Rename and delete from the group's **⋯** menu. Deleting a group never deletes Sessions: their assignments are
+  dropped and they return to the Ungrouped bucket.
+- Ungrouped files are auto-deleted when the last Session leaves them.
 
-Plugins 页停用/移除 `dsh-sidebar-groups` 即可恢复官方浏览区；分组 JSON 保留，重新启用后恢复。
+#### Session rows
+- Status dot, title, and a relative timestamp (`刚刚 / 3 分钟前 / 2 小时前 / 5 天前`), localized through the
+  official translator.
+- Hover **⋯** menu:
+  - **Open** the conversation;
+  - **Archive** / **Unarchive** (archiving stops running work through the official archive path);
+  - **File into "…"** for every group in that Workspace, plus **Remove from group**;
+  - **Archive and delete permanently** (not archived yet) or **Permanent delete** (already archived).
+    A confirm dialog explains that running work stops, the Session is archived first, then its log and cached
+    state are removed — irreversible. Host refusals are mapped to readable messages:
+    `session-missing` → already gone, refresh; `session-retained` / `session-active` → the Host still holds
+    it (close it or restart DSH); `session-running` → a turn is still running; `not-archived` → retry shortly.
+- Titles can be filtered from the toolbar; filtering matches titles only and hides empty groups.
+
+#### Toolbar
+- Filter input, "show archived" toggle (persisted), refresh data, reload page.
+
+#### Document API
+- `GET /api/sidebar-groups` → `{ doc, warnings }`.
+- `POST /api/sidebar-groups` with `{ groups, assignments, preferences, revision }` → validated, normalized,
+  revision-bumped, written atomically.
+- Limits and normalizations: request ≤ 256 KiB, ≤ 500 groups, ≤ 5000 assignments, group name ≤ 80 chars,
+  ids are `[A-Za-z0-9_-]{1,80}`, Session ids are `[A-Za-z0-9][A-Za-z0-9._:-]{0,199}`, duplicate group names inside
+  one Workspace are dropped, orphan assignments are dropped, unknown fields are ignored, warnings are returned.
+- Corrupt JSON, a wrong version, or a non-object document falls back to the empty document instead of crashing.
+
+### How it works
+
+```
+Browser (client plugin)                    Host (local bundle)
+────────────────────────                   ────────────────────
+sidebar.workspaces  priority -1  ───────►  exact Fetch route /api/sidebar-groups
+  Workspace → group → Session             validate → normalize → revision + 1
+        │                                 atomic write (tmp + rename)
+        └─ GET doc on mount, POST on     <DSH_HOME>/dsh-sidebar-groups/groups.v1.json
+           every mutation
+```
+
+The client keeps one in-memory copy of the document, applies group/user gestures optimistically, and persists
+the whole document. Concurrent writers (e.g. another bridge plugin) are handled by reading the file fresh on
+the Host before each save; the Host always returns the accepted document.
+
+### Data
+
+`<DSH_HOME>/dsh-sidebar-groups/groups.v1.json`
+
+```json
+{
+  "version": 1,
+  "revision": 3,
+  "groups": [
+    { "id": "g-native", "workspaceId": "…", "name": "DSH 原生", "order": 1 },
+    { "id": "g-cherry", "workspaceId": "…", "name": "Cherry Studio 调用", "order": 2 }
+  ],
+  "assignments": { "003e3daf-…": "g-cherry" },
+  "preferences": { "showArchived": false }
+}
+```
+
+`DSH_HOME` falls back to `~/.dsh` when the Host process does not expose the variable.
+
+### Requirements
+
+- DeepSeek Harness desktop **0.3.0-rc.1** (Web GUI). `engines.dsh: ^0.3.0-rc.1`.
+- Permanent delete talks to the separate **`dsh-session-delete`** route (`POST /api/session.delete`). Without
+  that bundle the delete item reports a failure; open/archive/grouping work regardless.
+
+### Install
+
+1. Clone or copy this folder onto the DSH machine.
+2. Install it as a **local bundle** into the active DSH profile (Desktop **Plugins** page → install a bundle
+   from a local folder / the profile's local-bundle install action).
+3. Enable **dsh-sidebar-groups** in Plugins. The sidebar is replaced immediately; no app restart needed.
+4. To revert, disable the plugin in Plugins — the official browser comes back.
+
+### Limits
+
+- Groups are per Workspace; there is no cross-Workspace drag and drop.
+- The document is a single JSON file with a document-level revision; there is no merge UI for conflicting edits.
+- The page holds an in-memory copy: if another process rewrites the file while the page is open, the page's next
+  save wins until the next refresh (press ⟳).
+- UI strings cover English and Chinese only.
+
+### Tests
+
+```powershell
+node test/host.test.mjs    # 12 tests: normalization, route, atomic write, HTTP round-trip, DSH_HOME fallback
+node test/client.test.mjs  # 10 tests: registration, tree building, filters, menus, preferences, theme tokens
+```
+
+### License
+
+MIT © 2026 Cai Zixin
+
+---
+
+## 中文
+
+### 是什么
+
+`dsh-sidebar-group-tree` 是 **DeepSeek Harness 0.3.0-rc.1** 的 Web GUI 插件，把侧栏原本扁平的
+「工作区 → 会话」浏览区换成三级结构：
+
+```
+工作区               （官方工作区列表，行为不变）
+└─ 分组              （每个工作区自己的文件夹）
+   └─ 会话           （官方会话，保留状态点、时间、操作）
+```
+
+官方侧栏该有的能力都还在——这个插件只改“列表怎么画、会话归到哪”，不接管任何官方服务。仓库里的包名
+仍是 `dsh-sidebar-groups`。
+
+### 为什么做
+
+官方侧栏把会话平铺在工作区下。一个工作区攒到几十个会话（复习资料、框架笔记、插件排错、不同项目……）
+就是一堆平铺条目。这个插件给每个工作区加命名分组，工作区归属仍以官方为准，同时补齐了行级缺失的操作
+（归档、取消归档、删除），并且不抢任何官方服务。
+
+### 核心亮点
+
+- **非侵入式影射**：以 `priority: -1` 注册到单占位 `sidebar.workspaces`，官方 `ui-workspace` 的 occupant
+  仍以 `priority: 0` 注册、所有官方 Host 服务（会话存储、工作区注册表、目录选择、弹窗）照常运行；本插件
+  渲染出错或被停用，DSH 会自动回退到官方浏览区。
+- **按工作区分组**：分组属于某一个工作区，同名分组可以出现在不同工作区；会话的官方工作区归属不变，
+  归组不搬工作区。
+- **三种行**：命名分组、**未分组**桶、**已归档**桶（只在打开“显示归档”时出现）；空桶不显示。
+- **行菜单操作齐全**：打开、归档/取消归档、归入分组、移出分组、永久删除（未归档时显示为“归档并永久删除”）。
+- **偏好持久化**：“显示归档”写进分组文档的 `preferences.showArchived`，刷新或重启应用后自动恢复。
+- **不用重启应用**：工具栏两个按钮——**⟳ 刷新数据**（重新向 Host 拉会话列表并重读分组文档，不刷新页面）、
+  **↻ 重新加载页面**（完整重载，不用退出再用 DSH）。
+- **存在 Host 侧**：分组通过一条精确 Fetch 路由（`/api/sidebar-groups`）读写，由 Host 插件校验后原子写入
+  `DSH_HOME` 下的 JSON 文件；不依赖 `localStorage`，也不受 Web GUI 端口每次变化的影响。
+- **失败可控**：文档损坏/读不到时退化为空文档并在侧栏显示警告，而不是把浏览区弄崩；删除被拒时会按
+  `session-missing / session-retained / session-running / not-archived` 给出中英文可读原因。
+- **轻量、无依赖**：不打包 React（复用页面共享模块表），不引图标库，只用主题变量；内置中英文文案。
+
+### 功能细节
+
+#### 工作区行
+- 折叠/展开。
+- **＋** 在该工作区新建会话（走官方创建路径）。
+- 新建分组；名称会去空格、限 80 字符，同一工作区内不允许重名。
+
+#### 分组行
+- 折叠/展开，实时显示可见会话数。
+- 分组 **⋯** 菜单：重命名、删除。删除分组**不会删会话**：归属被清掉，会话回到“未分组”。
+- 未分组桶在最后一个会话移走后自动消失。
+
+#### 会话行
+- 状态点、标题、相对时间（`刚刚 / 3 分钟前 / 2 小时前 / 5 天前`），走官方翻译器本地化。
+- 悬停 **⋯** 菜单：
+  - **打开** 会话；
+  - **归档 / 取消归档**（归档会通过官方路径停止正在运行的工作）；
+  - 列出该工作区里每个分组的 **归入「…」**，以及 **移出分组**；
+  - **归档并永久删除**（尚未归档）或 **永久删除**（已归档）。确认框会说明：先停止运行中的工作、归档，
+    再删除日志与缓存，不可恢复。宿主拒绝时按错误码给出可读原因：`session-missing` → 会话已不存在，请刷新；
+    `session-retained` / `session-active` → 宿主仍占用（关掉窗口或重启 DSH）；`session-running` → 还有回合在跑；
+    `not-archived` → 稍后再试。
+- 工具栏过滤只匹配标题；过滤后空分组不显示。
+
+#### 工具栏
+- 标题过滤输入框、显示归档开关（持久化）、刷新数据、重新加载页面。
+
+#### 文档接口
+- `GET /api/sidebar-groups` → `{ doc, warnings }`。
+- `POST /api/sidebar-groups`，body `{ groups, assignments, preferences, revision }` → 校验、归一化、
+  revision + 1、原子写入。
+- 限制与归一化：请求 ≤ 256 KiB，分组 ≤ 500 个，归属 ≤ 5000 条，分组名 ≤ 80 字符，id 为
+  `[A-Za-z0-9_-]{1,80}`，会话 id 为 `[A-Za-z0-9][A-Za-z0-9._:-]{0,199}`；同一工作区重名分组丢弃、
+  孤儿归属丢弃、未知字段忽略；返回 warnings。
+- 损坏的 JSON、错误版本或非对象文档会退化为空文档，不会崩。
+
+### 工作原理
+
+```
+浏览器（client 插件）                        Host（本地 bundle）
+──────────────────────                      ──────────────────
+sidebar.workspaces priority -1 ───────────► 精确 Fetch 路由 /api/sidebar-groups
+  工作区 → 分组 → 会话                       校验 → 归一化 → revision + 1
+        │                                   原子写（临时文件 + rename）
+        └─ 挂载时 GET，每次改动 POST        <DSH_HOME>/dsh-sidebar-groups/groups.v1.json
+```
+
+客户端内存里保存一份完整文档，操作先乐观更新再整体持久化；每次保存前 Host 会重新读文件再写，避免和
+其它写入方（例如 Cherry 桥接插件）互相覆盖，并返回最终接受的文档。
+
+### 数据
+
+`<DSH_HOME>/dsh-sidebar-groups/groups.v1.json`：结构同上方英文示例（version / revision / groups /
+assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh`。
+
+### 依赖与兼容
+
+- 需要 DeepSeek Harness 桌面端 **0.3.0-rc.1**（`engines.dsh: ^0.3.0-rc.1`）。
+- “永久删除”调用独立的 **`dsh-session-delete`** 路由（`POST /api/session.delete`）；没装那个 bundle 时
+  删除会提示失败，其余功能不受影响。
+
+### 安装
+
+1. 把本目录克隆/复制到运行 DSH 的机器；
+2. 作为**本地 bundle**装进当前 DSH profile（桌面「插件」页从本地目录安装 bundle，或用 profile 的本地
+   bundle 安装动作）；
+3. 在「插件」里启用 **dsh-sidebar-groups**，侧栏立刻替换，不需要重启应用；
+4. 想恢复官方侧栏：在「插件」里停用即可。
+
+### 边界
+
+- 分组只存在于单个工作区内，不支持跨工作区拖拽；
+- 单个 JSON 文档 + 文档级 revision，没有冲突合并 UI；
+- 页面持有内存副本：其它进程在你开着页面时重写文件，页面下一次保存会覆盖，直到你点 ⟳ 刷新；
+- UI 文案只有中英文。
+
+### 测试
+
+```powershell
+node test/host.test.mjs    # 12 项：归一化、路由、原子写、HTTP 往返、DSH_HOME 回退
+node test/client.test.mjs  # 10 项：注册、树构建、过滤、菜单定位、偏好、主题 token
+```
+
+### 许可证
+
+MIT © 2026 Cai Zixin
