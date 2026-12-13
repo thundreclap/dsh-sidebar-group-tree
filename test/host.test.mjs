@@ -168,13 +168,52 @@ test('apply registers one exact route effect', () => {
   })
   effects[0]()
   effects[1]()
-  assert.equal(routes.length, 2)
+  effects[2]()
+  assert.equal(routes.length, 3)
   assert.equal(routes[0].path, '/api/sidebar-groups')
   assert.deepEqual(routes[0].methods, ['GET', 'POST'])
   assert.equal(routes[0].requestBody, 'buffered')
   assert.equal(routes[1].path, '/api/session.rename')
   assert.deepEqual(routes[1].methods, ['POST'])
   assert.equal(routes[1].requestBody, 'buffered')
+  assert.equal(routes[2].path, '/api/session.pin')
+  assert.deepEqual(routes[2].methods, ['POST'])
+  assert.equal(routes[2].requestBody, 'buffered')
+})
+
+async function pin(payload) {
+  const request = new Request('http://127.0.0.1/api/session.pin', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof payload === 'string' ? payload : JSON.stringify(payload),
+  })
+  const response = await host.handlePinRequest(pinContext, request)
+  return { status: response.status, body: await response.json() }
+}
+
+const pinCalls = []
+const pinContext = {
+  logger,
+  workspaceRegistry: {
+    async pinSession(sessionId) { pinCalls.push(['pin', sessionId]) },
+    async unpinSession(sessionId) { pinCalls.push(['unpin', sessionId]) },
+  },
+}
+
+test('pin route pins and unpins through the Workspace registry', async () => {
+  pinCalls.length = 0
+  const pinned = await pin({ sessionId: 'session-ok', pinned: true })
+  assert.equal(pinned.status, 200)
+  assert.deepEqual(pinned.body, { ok: true, sessionId: 'session-ok', pinned: true })
+  const unpinned = await pin({ sessionId: 'session-ok', pinned: false })
+  assert.equal(unpinned.status, 200)
+  assert.equal(unpinned.body.pinned, false)
+  assert.deepEqual(pinCalls, [['pin', 'session-ok'], ['unpin', 'session-ok']])
+})
+
+test('pin route validates its body', async () => {
+  assert.equal((await pin({ sessionId: 'bad id', pinned: true })).body.error.code, 'invalid-session')
+  assert.equal((await pin({ sessionId: 'session-ok', pinned: 'yes' })).body.error.code, 'invalid-pinned')
 })
 
 async function rename(payload) {

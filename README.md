@@ -76,8 +76,12 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
   official translator.
 - Hover **⋯** menu:
   - **Open** the conversation;
+  - **Pin / unpin** the conversation;
   - **Rename conversation** — an inline input replaces the row; Enter/✓ saves through the official
     Session-title service, Esc/× cancels;
+  - **Mark as read / unread** (shown when the reading-status service is ready);
+  - **Fork conversation**;
+  - **Copy conversation ID**;
   - **Archive** / **Unarchive** (archiving stops running work through the official archive path);
   - **File into "…"** for every group in that Workspace, plus **Remove from group**;
   - **Archive and delete permanently** (not archived yet) or **Permanent delete** (already archived).
@@ -160,7 +164,7 @@ the Host before each save; the Host always returns the accepted document.
 ### Tests
 
 ```powershell
-node test/host.test.mjs    # 15 tests: normalization, routes, rename, atomic write, HTTP round-trip, DSH_HOME fallback
+node test/host.test.mjs    # 17 tests: normalization, routes (groups/rename/pin), atomic write, HTTP round-trip, DSH_HOME fallback
 node test/client.test.mjs  # 10 tests: registration, tree building, filters, menus, preferences, theme tokens
 ```
 
@@ -229,7 +233,11 @@ MIT © 2026 Cai Zixin
 - 状态点、标题、相对时间（`刚刚 / 3 分钟前 / 2 小时前 / 5 天前`），走官方翻译器本地化。
 - 悬停 **⋯** 菜单：
   - **打开** 会话；
+  - **置顶 / 取消置顶**；
   - **重命名会话**：行内输入框替换原行，Enter/✓ 走官方会话标题服务保存，Esc/× 取消；
+  - **标记为已读 / 未读**（阅读状态服务就绪时显示）；
+  - **创建分支**；
+  - **复制会话 ID**；
   - **归档 / 取消归档**（归档会通过官方路径停止正在运行的工作）；
   - 列出该工作区里每个分组的 **归入「…」**，以及 **移出分组**；
   - **归档并永久删除**（尚未归档）或 **永久删除**（已归档）。确认框会说明：先停止运行中的工作、归档，
@@ -294,7 +302,7 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 ### 测试
 
 ```powershell
-node test/host.test.mjs    # 15 项：归一化、路由、重命名、原子写、HTTP 往返、DSH_HOME 回退
+node test/host.test.mjs    # 17 项：归一化、路由（分组/重命名/置顶）、原子写、HTTP 往返、DSH_HOME 回退
 node test/client.test.mjs  # 10 项：注册、树构建、过滤、菜单定位、偏好、主题 token
 ```
 
