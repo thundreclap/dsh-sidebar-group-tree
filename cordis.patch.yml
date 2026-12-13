@@ -1,0 +1,7 @@
+# Local sidebar-groups plugin: one Host row (sidecar document + exact Fetch
+# route) plus its browser bundle, which registers a lower-priority occupant of
+# the single `sidebar.workspaces` slot and therefore shadows the shipped
+# browser while the official ui-workspace row keeps providing its services.
+- insert:
+    - id: sidebar-groups
+      name: dsh-sidebar-groups

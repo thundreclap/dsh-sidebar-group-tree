@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sidebar session groups",
+    "description": "Replaces the sidebar's Workspace → Session browser with a three-level Workspace → group → Session tree. Each Workspace gets its own named groups (create, rename, delete), any conversation can be filed into one from its row menu, and the official Workspace services stay in place so opening, archiving and a new session still work. Groups are view-only organization stored in one JSON file under DSH_HOME; files are never moved and Session logs are never touched. The custom browser shadows the shipped one, so an empty or broken render leaves the sidebar browser empty until the bundle is disabled; the Plugins and other sidebar entries stay available."
+  }
+}
