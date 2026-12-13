@@ -41,8 +41,9 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
   Workspaces.
 - **Three kinds of rows.** Named groups, a **Ungrouped** bucket, and an **Archived** bucket (shown only while
   "show archived" is on). Empty buckets stay hidden.
-- **Every action in the row menu.** Open, archive / unarchive, file into a group, remove from a group, and
-  permanent delete (for unarchived Sessions the delete item is *Archive and delete permanently*).
+- **Every action in the row menu.** Open, rename (inline editor), archive / unarchive, file into a group,
+  remove from a group, and permanent delete (for unarchived Sessions the delete item is *Archive and delete
+  permanently*).
 - **Persisted view preference.** The "show archived" checkbox is stored in the group document
   (`preferences.showArchived`) and restored after a reload or an app restart.
 - **Refresh without restarting.** The toolbar has two buttons: **⟳ refresh data** (asks the Host for a fresh
@@ -75,6 +76,8 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
   official translator.
 - Hover **⋯** menu:
   - **Open** the conversation;
+  - **Rename conversation** — an inline input replaces the row; Enter/✓ saves through the official
+    Session-title service, Esc/× cancels;
   - **Archive** / **Unarchive** (archiving stops running work through the official archive path);
   - **File into "…"** for every group in that Workspace, plus **Remove from group**;
   - **Archive and delete permanently** (not archived yet) or **Permanent delete** (already archived).
@@ -156,7 +159,7 @@ the Host before each save; the Host always returns the accepted document.
 ### Tests
 
 ```powershell
-node test/host.test.mjs    # 12 tests: normalization, route, atomic write, HTTP round-trip, DSH_HOME fallback
+node test/host.test.mjs    # 15 tests: normalization, routes, rename, atomic write, HTTP round-trip, DSH_HOME fallback
 node test/client.test.mjs  # 10 tests: registration, tree building, filters, menus, preferences, theme tokens
 ```
 
@@ -196,7 +199,8 @@ MIT © 2026 Cai Zixin
 - **按工作区分组**：分组属于某一个工作区，同名分组可以出现在不同工作区；会话的官方工作区归属不变，
   归组不搬工作区。
 - **三种行**：命名分组、**未分组**桶、**已归档**桶（只在打开“显示归档”时出现）；空桶不显示。
-- **行菜单操作齐全**：打开、归档/取消归档、归入分组、移出分组、永久删除（未归档时显示为“归档并永久删除”）。
+- **行菜单操作齐全**：打开、重命名（行内编辑器）、归档/取消归档、归入分组、移出分组、永久删除
+  （未归档时显示为“归档并永久删除”）。
 - **偏好持久化**：“显示归档”写进分组文档的 `preferences.showArchived`，刷新或重启应用后自动恢复。
 - **树缓存**：树构建按依赖 memo（`React.useMemo`），开关菜单、行内重命名草稿、刷新状态这类渲染不会重算整棵树。
 - **菜单表面**：行菜单背景用官方深色表面 token `--dsw-alias-bg-layer-2` + `--dsw-elevation-prominent`，和原生二级菜单一致。
@@ -224,6 +228,7 @@ MIT © 2026 Cai Zixin
 - 状态点、标题、相对时间（`刚刚 / 3 分钟前 / 2 小时前 / 5 天前`），走官方翻译器本地化。
 - 悬停 **⋯** 菜单：
   - **打开** 会话；
+  - **重命名会话**：行内输入框替换原行，Enter/✓ 走官方会话标题服务保存，Esc/× 取消；
   - **归档 / 取消归档**（归档会通过官方路径停止正在运行的工作）；
   - 列出该工作区里每个分组的 **归入「…」**，以及 **移出分组**；
   - **归档并永久删除**（尚未归档）或 **永久删除**（已归档）。确认框会说明：先停止运行中的工作、归档，
@@ -287,7 +292,7 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 ### 测试
 
 ```powershell
-node test/host.test.mjs    # 12 项：归一化、路由、原子写、HTTP 往返、DSH_HOME 回退
+node test/host.test.mjs    # 15 项：归一化、路由、重命名、原子写、HTTP 往返、DSH_HOME 回退
 node test/client.test.mjs  # 10 项：注册、树构建、过滤、菜单定位、偏好、主题 token
 ```
 

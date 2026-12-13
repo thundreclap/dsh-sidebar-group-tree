@@ -167,10 +167,63 @@ test('apply registers one exact route effect', () => {
     effect: (callback) => { effects.push(callback); return () => {} },
   })
   effects[0]()
-  assert.equal(routes.length, 1)
+  effects[1]()
+  assert.equal(routes.length, 2)
   assert.equal(routes[0].path, '/api/sidebar-groups')
   assert.deepEqual(routes[0].methods, ['GET', 'POST'])
   assert.equal(routes[0].requestBody, 'buffered')
+  assert.equal(routes[1].path, '/api/session.rename')
+  assert.deepEqual(routes[1].methods, ['POST'])
+  assert.equal(routes[1].requestBody, 'buffered')
+})
+
+async function rename(payload) {
+  const request = new Request('http://127.0.0.1/api/session.rename', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof payload === 'string' ? payload : JSON.stringify(payload),
+  })
+  const response = await host.handleRenameRequest(renameContext, request)
+  return { status: response.status, body: await response.json() }
+}
+
+const renameCalls = []
+const renameContext = {
+  logger,
+  sessionController: {
+    async rename({ sessionId, title }) {
+      if (sessionId === 'session-missing') {
+        const error = new Error('session not found')
+        error.code = 'session/not-found'
+        throw error
+      }
+      if (sessionId === 'session-broken') throw new Error('gateway exploded')
+      renameCalls.push({ sessionId, title })
+      return { title, seq: 12 }
+    },
+  },
+}
+
+test('rename route normalizes the title and calls the official service', async () => {
+  renameCalls.length = 0
+  const result = await rename({ sessionId: 'session-ok', title: '  EE6108   复习手册  ' })
+  assert.equal(result.status, 200)
+  assert.deepEqual(result.body, { ok: true, title: 'EE6108 复习手册', seq: 12 })
+  assert.deepEqual(renameCalls, [{ sessionId: 'session-ok', title: 'EE6108 复习手册' }])
+})
+
+test('rename route rejects malformed ids and titles', async () => {
+  assert.deepEqual((await rename({ sessionId: 'bad id', title: 'x' })).body.error.code, 'invalid-session')
+  assert.deepEqual((await rename({ sessionId: 'session-ok', title: '   ' })).body.error.code, 'invalid-title')
+  assert.deepEqual((await rename({ sessionId: 'session-ok', title: 'x'.repeat(201) })).body.error.code, 'invalid-title')
+})
+
+test('rename route reports the Host failure codes', async () => {
+  const missing = await rename({ sessionId: 'session-missing', title: 'x' })
+  assert.equal(missing.status, 404)
+  assert.equal(missing.body.error.code, 'session/not-found')
+  const broken = await rename({ sessionId: 'session-broken', title: 'x' })
+  assert.equal(broken.status, 500)
 })
 
 test('cleanup', async () => {
