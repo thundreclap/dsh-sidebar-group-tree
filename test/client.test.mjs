@@ -242,6 +242,8 @@ test('bundle stays on theme tokens and the shared React copy', () => {
   assert.match(source, /forkSession/)
   assert.match(source, /copySessionId/)
   assert.match(source, /sessionReadState/)
+  assert.match(source, /probeDeleteRoute/)
+  assert.match(source, /deleteAvailable/)
   assert.match(source, /ICON_PATHS/)
   assert.match(source, /renderMenuIcon/)
   assert.match(source, /dsh-sbg-menuIcon/)
