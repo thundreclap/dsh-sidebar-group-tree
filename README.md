@@ -145,9 +145,9 @@ the Host before each save; the Host always returns the accepted document.
 ### Requirements
 
 - DeepSeek Harness desktop **0.3.0-rc.1** (Web GUI). `engines.dsh: ^0.3.0-rc.1`.
-- Permanent delete talks to the separate **`dsh-session-delete`** route (`POST /api/session.delete`). The plugin
-  probes that route on mount and simply leaves the delete item out of the menu when the companion bundle is not
-  installed, so an uninstallation never leaves a button that can only fail.
+- Permanent deletion is **built into this bundle** (`POST /api/session.delete`): archived-only, refuses a live or
+  running Session, removes the log directory, the projection-cache record and subagent descendants, and clears
+  archive/pin marks through the registry. No companion bundle is required.
 
 ### Install
 
@@ -168,8 +168,10 @@ the Host before each save; the Host always returns the accepted document.
 ### Tests
 
 ```powershell
-node test/host.test.mjs    # 17 tests: normalization, routes (groups/rename/pin), atomic write, HTTP round-trip, DSH_HOME fallback
-node test/client.test.mjs  # 10 tests: registration, tree building, filters, menus, preferences, theme tokens
+node test/host.test.mjs && node test/delete.test.mjs && node test/client.test.mjs
+# host 17: normalization, routes (groups/rename/pin/delete), atomic write, HTTP round-trip, DSH_HOME fallback
+# delete 12: archived-only purge, missing/not-archived refusals, cascade, unsafe paths, HTTP contract
+# client 10: registration, tree building, filters, menus, preferences, theme tokens
 ```
 
 ### License
@@ -288,8 +290,8 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 ### 依赖与兼容
 
 - 需要 DeepSeek Harness 桌面端 **0.3.0-rc.1**（`engines.dsh: ^0.3.0-rc.1`）。
-- “永久删除”调用独立的 **`dsh-session-delete`** 路由（`POST /api/session.delete`）：插件在挂载时探测该路由，
-  没装那个 bundle 时菜单里**不会出现删除项**，卸载后不会留下一个点了必然失败的按钮。
+- “永久删除”**内置在本插件里**（`POST /api/session.delete`）：只允许删已归档会话、拒绝仍被占用/仍在运行的会话，
+  删除日志目录、投影缓存记录和子智能体后代，并经注册表清除归档/置顶标记——不再需要单独的删除插件。
 
 ### 安装
 
@@ -309,8 +311,10 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 ### 测试
 
 ```powershell
-node test/host.test.mjs    # 17 项：归一化、路由（分组/重命名/置顶）、原子写、HTTP 往返、DSH_HOME 回退
-node test/client.test.mjs  # 10 项：注册、树构建、过滤、菜单定位、偏好、主题 token
+node test/host.test.mjs && node test/delete.test.mjs && node test/client.test.mjs
+# host 17 项：归一化、路由（分组/重命名/置顶/删除）、原子写、HTTP 往返、DSH_HOME 回退
+# delete 12 项：仅归档可删、缺失/未归档拒绝、级联、危险路径、HTTP 契约
+# client 10 项：注册、树构建、过滤、菜单定位、偏好、主题 token
 ```
 
 ### 许可证

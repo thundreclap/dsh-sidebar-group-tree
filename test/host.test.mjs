@@ -169,7 +169,8 @@ test('apply registers one exact route effect', () => {
   effects[0]()
   effects[1]()
   effects[2]()
-  assert.equal(routes.length, 3)
+  effects[3]()
+  assert.equal(routes.length, 4)
   assert.equal(routes[0].path, '/api/sidebar-groups')
   assert.deepEqual(routes[0].methods, ['GET', 'POST'])
   assert.equal(routes[0].requestBody, 'buffered')
@@ -179,6 +180,9 @@ test('apply registers one exact route effect', () => {
   assert.equal(routes[2].path, '/api/session.pin')
   assert.deepEqual(routes[2].methods, ['POST'])
   assert.equal(routes[2].requestBody, 'buffered')
+  assert.equal(routes[3].path, '/api/session.delete')
+  assert.deepEqual(routes[3].methods, ['POST'])
+  assert.equal(routes[3].requestBody, 'buffered')
 })
 
 async function pin(payload) {
