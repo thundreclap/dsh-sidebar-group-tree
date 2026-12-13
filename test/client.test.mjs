@@ -233,11 +233,14 @@ test('bundle stays on theme tokens and the shared React copy', () => {
   assert.match(source, /archiveDelete/)
   assert.match(source, /deleteConfirmActive/)
   assert.match(source, /session-missing/)
+  assert.match(source, /useMemo/)
+  assert.match(source, /--dsw-alias-bg-layer-2/)
+  assert.doesNotMatch(source, /--dsw-alias-bg-overlay/)
   assert.doesNotMatch(source, /from '@deepseek-ai\//)
   assert.match(source, /require\('react-dom'\)/)
   assert.match(source, /createPortal/)
   assert.doesNotMatch(source, /dsh-client-ui-primitives/)
-  for (const token of ['--dsw-alias-label-primary', '--dsw-alias-border-l2', '--dsw-radius-sm', '--dsw-alias-bg-overlay']) {
+  for (const token of ['--dsw-alias-label-primary', '--dsw-alias-border-l2', '--dsw-radius-sm', '--dsw-alias-bg-layer-2']) {
     assert.ok(source.includes(token), `missing theme token ${token}`)
   }
   const css = [...source.matchAll(/'([^']*)'/g)].map((match) => match[1]).filter((text) => text.includes('var(--dsw-') || text.includes(': '))
