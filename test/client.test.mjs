@@ -236,6 +236,8 @@ test('bundle stays on theme tokens and the shared React copy', () => {
   assert.match(source, /renameSession/)
   assert.match(source, /api\/session\.rename/)
   assert.match(source, /renameSessionInvalid/)
+  assert.match(source, /onContextMenu/)
+  assert.match(source, /preventDefault/)
   assert.match(source, /useMemo/)
   assert.match(source, /--dsw-alias-bg-layer-2/)
   assert.doesNotMatch(source, /--dsw-alias-bg-overlay/)

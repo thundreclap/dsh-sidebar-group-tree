@@ -86,6 +86,7 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
     `session-missing` → already gone, refresh; `session-retained` / `session-active` → the Host still holds
     it (close it or restart DSH); `session-running` → a turn is still running; `not-archived` → retry shortly.
 - Titles can be filtered from the toolbar; filtering matches titles only and hides empty groups.
+- **Right-click a Session row** to open the same menu as the `⋯` button (the browser menu is suppressed).
 
 #### Toolbar
 - Filter input, "show archived" toggle (persisted), refresh data, reload page.
@@ -236,6 +237,7 @@ MIT © 2026 Cai Zixin
     `session-retained` / `session-active` → 宿主仍占用（关掉窗口或重启 DSH）；`session-running` → 还有回合在跑；
     `not-archived` → 稍后再试。
 - 工具栏过滤只匹配标题；过滤后空分组不显示。
+- **右键会话行**直接打开和 `⋯` 完全相同的菜单（屏蔽浏览器默认菜单）。
 
 #### 工具栏
 - 标题过滤输入框、显示归档开关（持久化）、刷新数据、重新加载页面。
