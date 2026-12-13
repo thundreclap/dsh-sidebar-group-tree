@@ -246,6 +246,8 @@ test('bundle stays on theme tokens and the shared React copy', () => {
   assert.match(source, /renderMenuIcon/)
   assert.match(source, /dsh-sbg-menuIcon/)
   assert.match(source, /dsh-sbg-pin/)
+  assert.match(source, /--dsh-content-font-size-secondary/)
+  assert.match(source, /--dsh-content-font-delta/)
   assert.match(source, /useMemo/)
   assert.match(source, /--dsw-alias-bg-layer-2/)
   assert.doesNotMatch(source, /--dsw-alias-bg-overlay/)

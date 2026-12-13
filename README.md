@@ -92,6 +92,8 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
 - Titles can be filtered from the toolbar; filtering matches titles only and hides empty groups.
 - **Right-click a Session row** to open the same menu as the `⋯` button (the browser menu is suppressed).
 - **Pinned Sessions** show a small pin marker next to the title; every row-menu entry carries its own line icon.
+- **Typography follows the General → font-size (正文) setting** through `--dsh-content-font-size-secondary`
+  and `--dsh-content-font-delta`; the terminal font-size stepper only sizes terminal cells, by design.
 
 #### Toolbar
 - Filter input, "show archived" toggle (persisted), refresh data, reload page.
@@ -248,6 +250,8 @@ MIT © 2026 Cai Zixin
 - 工具栏过滤只匹配标题；过滤后空分组不显示。
 - **右键会话行**直接打开和 `⋯` 完全相同的菜单（屏蔽浏览器默认菜单）。
 - **置顶会话**会在标题旁显示小图钉标记；行菜单每一项都带对应的线性图标。
+- **字号跟随「设置 → 通用 → 正文字号」**：通过 `--dsh-content-font-size-secondary` /
+  `--dsh-content-font-delta` 缩放；「终端字号」按设计只影响终端单元格，不控制侧栏。
 
 #### 工具栏
 - 标题过滤输入框、显示归档开关（持久化）、刷新数据、重新加载页面。
