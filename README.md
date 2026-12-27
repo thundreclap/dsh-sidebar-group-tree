@@ -11,7 +11,7 @@
 
 ### What it is
 
-`dsh-sidebar-group-tree` is a Web GUI plugin for **DeepSeek Harness 0.3.0-rc.1** that replaces the sidebar's
+`dsh-sidebar-group-tree` is a Web GUI plugin for **DeepSeek Harness 0.4.0-rc.1** that replaces the sidebar's
 flat *Workspace → Session* browser with a three-level tree:
 
 ```
@@ -144,10 +144,16 @@ the Host before each save; the Host always returns the accepted document.
 
 ### Requirements
 
-- DeepSeek Harness desktop **0.3.0-rc.1** (Web GUI). `engines.dsh: ^0.3.0-rc.1`.
-- Permanent deletion is **built into this bundle** (`POST /api/session.delete`): archived-only, refuses a live or
-  running Session, removes the log directory, the projection-cache record and subagent descendants, and clears
-  archive/pin marks through the registry. No companion bundle is required.
+- DeepSeek Harness desktop **0.4.0-rc.1** (Web GUI). `engines.dsh: ^0.4.0-rc.1`.
+- Built on the 0.4 Workspace model: a Workspace can own several folders, and the workspace **⋯** menu opens the
+  official **Edit workspace…** dialog (`uiWorkspace.editProject`) for renaming and adding/removing folders.
+  **Add workspace** (toolbar ＋) uses the official directory picker; **Delete workspace…** only removes the
+  registration through `workspaces.delete`. Workspace and group rows also open their menu on right click.
+- Permanent deletion (`POST /api/session.delete`, archived-only) delegates to the official
+  **`workspaceRegistry.deleteSession`**: it stops and reserves the deletion set, removes the log and
+  projection cache including subagent descendants, and clears archive/pin/workspace references. No companion
+  bundle is required.
+- Client services use the 0.4 colon key `uiSession:sessionStatus` (the dotted legacy key stays as fallback).
 
 ### Install
 
@@ -170,7 +176,7 @@ the Host before each save; the Host always returns the accepted document.
 ```powershell
 node test/host.test.mjs && node test/delete.test.mjs && node test/client.test.mjs
 # host 17: normalization, routes (groups/rename/pin/delete), atomic write, HTTP round-trip, DSH_HOME fallback
-# delete 12: archived-only purge, missing/not-archived refusals, cascade, unsafe paths, HTTP contract
+# delete 10: archived-only purge, missing/not-archived refusals, cascade, unsafe paths, HTTP contract
 # client 10: registration, tree building, filters, menus, preferences, theme tokens
 ```
 
@@ -184,7 +190,7 @@ MIT © 2026 Cai Zixin
 
 ### 是什么
 
-`dsh-sidebar-group-tree` 是 **DeepSeek Harness 0.3.0-rc.1** 的 Web GUI 插件，把侧栏原本扁平的
+`dsh-sidebar-group-tree` 是 **DeepSeek Harness 0.4.0-rc.1** 的 Web GUI 插件，把侧栏原本扁平的
 「工作区 → 会话」浏览区换成三级结构：
 
 ```
@@ -289,9 +295,13 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 
 ### 依赖与兼容
 
-- 需要 DeepSeek Harness 桌面端 **0.3.0-rc.1**（`engines.dsh: ^0.3.0-rc.1`）。
-- “永久删除”**内置在本插件里**（`POST /api/session.delete`）：只允许删已归档会话、拒绝仍被占用/仍在运行的会话，
-  删除日志目录、投影缓存记录和子智能体后代，并经注册表清除归档/置顶标记——不再需要单独的删除插件。
+- 需要 DeepSeek Harness 桌面端 **0.4.0-rc.1**（`engines.dsh: ^0.4.0-rc.1`）。
+- 基于 0.4 的工作区模型：一个工作区可拥有多个文件夹；工作区 **⋯** 菜单里的 **编辑工作区…** 打开官方对话框
+  （`uiWorkspace.editProject`）来改名和增删文件夹；工具栏 **＋** 用官方目录选择器添加工作区；
+  **删除工作区…** 只经 `workspaces.delete` 移除注册。工作区行和分组行也支持右键打开菜单。
+- “永久删除”（`POST /api/session.delete`，仅已归档）委托给官方的 **`workspaceRegistry.deleteSession`**：
+  停止并预留删除集合、删除日志与投影缓存（含子智能体后代），再清除归档/置顶/工作区归属引用——不再需要单独的删除插件。
+- 客户端服务使用 0.4 的冒号键 `uiSession:sessionStatus`（旧的 点号键保留为回退）。
 
 ### 安装
 
@@ -313,7 +323,7 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 ```powershell
 node test/host.test.mjs && node test/delete.test.mjs && node test/client.test.mjs
 # host 17 项：归一化、路由（分组/重命名/置顶/删除）、原子写、HTTP 往返、DSH_HOME 回退
-# delete 12 项：仅归档可删、缺失/未归档拒绝、级联、危险路径、HTTP 契约
+# delete 10 项：仅归档可删、缺失/未归档拒绝、级联、危险路径、HTTP 契约
 # client 10 项：注册、树构建、过滤、菜单定位、偏好、主题 token
 ```
 

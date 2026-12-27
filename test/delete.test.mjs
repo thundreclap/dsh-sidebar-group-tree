@@ -1,91 +1,45 @@
-/** Host-half tests: route contract and the on-disk purge, in a private temp home. */
+/** Host-half tests: the delete route delegates to the official 0.4 Workspace registry. */
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-const home = await mkdtemp(join(tmpdir(), 'dsh-session-delete-'))
+const home = await mkdtemp(join(tmpdir(), 'dsh-sidebar-groups-delete-'))
 process.env.DSH_HOME = home
 const host = await import('../lib/index.js')
 
 /**
- * Build one materialized Session on disk.
- * @param id - Session id.
- * @param options - cwd slug, extra files, and whether to write a projection record.
- */
-async function materialize(id, options = {}) {
-  const project = options.project ?? '--D-test--'
-  const dir = join(home, 'sessions', project, id)
-  await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, 'session.v4.jsonl.zstd'), 'frames')
-  if (options.projection !== false) {
-    const cache = join(home, 'storages', 'session_projcache', 'sessions')
-    await mkdir(cache, { recursive: true })
-    await writeFile(join(cache, `${id}.json`), '{}')
-  }
-  return join(dir, 'session.v4.jsonl.zstd')
-}
-
-/**
- * Snapshot shape the persistence seam returns.
- * @param id - Session id.
- * @param locationPath - the selected physical generation.
- * @param extra - header fields such as origin and parentSession.
- */
-function snapshot(id, locationPath, extra = {}) {
-  return { header: { id, ...extra }, location: locationPath === undefined ? undefined : { kind: 'jsonl', path: locationPath }, revision: id }
-}
-
-/**
- * Fake Host context with only what the plugin reads.
- * @param options - stored snapshots, archived ids, and live agent ids.
+ * Fake Host context whose registry records deleteSession calls and can fail by error name.
+ * @param options - archived ids, descendants, forced failure name, and custom result.
  */
 function fakeContext(options = {}) {
-  const byId = new Map((options.snapshots ?? []).map((entry) => [String(entry.header.id), entry]))
   const archived = [...(options.archived ?? [])]
-  const pinned = [...(options.pinned ?? [])]
-  const live = options.live instanceof Set ? options.live : new Set(options.live ?? [])
-  const liveSessions = options.liveSessions ?? new Set()
-  const turnBoundary = options.turnBoundary ?? {}
-  const calls = { unarchived: [], unpinned: [] }
+  const calls = []
+  const registry = options.registry === undefined ? {
+    get archivedSessionIds() { return archived },
+    async deleteSession(sessionId) {
+      calls.push(sessionId)
+      if (options.fail !== undefined) {
+        const error = new Error(`stub failure: ${options.fail}`)
+        error.name = options.fail
+        throw error
+      }
+      if (typeof options.result === 'function') return options.result(sessionId)
+      return [sessionId, ...(options.descendants ?? [])]
+    },
+  } : options.registry
   return {
     calls,
-    get(name) {
-      if (name === 'agents') {
-        return {
-          get: (id) => (live.has(String(id)) ? { id: String(id) } : undefined),
-          turnBoundaryOf: (session) => turnBoundary[String(session.id)],
-        }
-      }
-      if (name === 'sessions') {
-        return { get: (id) => (liveSessions.has(String(id)) ? { id: String(id) } : undefined) }
-      }
-      return undefined
-    },
-    logger: { info() {}, warn() {} },
-    sessionPersistence: {
-      list: async () => [...byId.values()],
-      stat: async (id) => byId.get(String(id)),
-    },
-    workspaceRegistry: {
-      get archivedSessionIds() { return archived },
-      async unarchiveSession(id) {
-        calls.unarchived.push(String(id))
-        const index = archived.indexOf(String(id))
-        if (index >= 0) archived.splice(index, 1)
-      },
-      async unpinSession(id) {
-        calls.unpinned.push(String(id))
-        const index = pinned.indexOf(String(id))
-        if (index >= 0) pinned.splice(index, 1)
-      },
+    ctx: {
+      logger: { info() {}, warn() {} },
+      workspaceRegistry: registry,
     },
   }
 }
 
-/** Post a JSON envelope through the route handler. */
-async function post(ctx, payload) {
+/** POST one deletion request to the route handler. */
+async function remove(ctx, payload) {
   const request = new Request('http://127.0.0.1/api/session.delete', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -95,147 +49,99 @@ async function post(ctx, payload) {
   return { status: response.status, body: await response.json() }
 }
 
-test('deletes an archived Session: log directory, projection record, and marks', async () => {
-  const id = 'session-aaaa'
-  const location = await materialize(id)
-  const ctx = fakeContext({ snapshots: [snapshot(id, location)], archived: [id], pinned: [id] })
-  const result = await host.deleteArchivedSession(ctx, id)
-  assert.deepEqual(result.deletedSessionIds, [id])
-  assert.equal(result.warnings.length, 0)
-  await assert.rejects(readFile(location))
-  await assert.rejects(readFile(host.projectionCacheFile(id)))
-  assert.deepEqual(ctx.calls.unarchived, [id])
-  assert.deepEqual(ctx.calls.unpinned, [id])
+test('deletes one archived Session through workspaceRegistry.deleteSession', async () => {
+  const { ctx, calls } = fakeContext({ archived: ['session-root'], descendants: ['session-child'] })
+  const result = await remove(ctx, { sessionId: 'session-root' })
+  assert.equal(result.status, 200)
+  assert.equal(result.body.ok, true)
+  assert.deepEqual(result.body.deletedSessionIds, ['session-root', 'session-child'])
+  assert.deepEqual(result.body.removed, [])
+  assert.deepEqual(result.body.skipped, [])
+  assert.deepEqual(result.body.warnings, [])
+  assert.deepEqual(calls, ['session-root'])
 })
 
-test('refuses a Session that is not archived and leaves it untouched', async () => {
-  const id = 'session-bbbb'
-  const location = await materialize(id)
-  const ctx = fakeContext({ snapshots: [snapshot(id, location)], archived: [] })
-  await assert.rejects(host.deleteArchivedSession(ctx, id), { code: 'not-archived' })
-  assert.equal((await readFile(location)).length > 0, true)
+test('falls back to the root id when the registry returns no list', async () => {
+  const { ctx } = fakeContext({ archived: ['session-root'], result: () => undefined })
+  const result = await remove(ctx, { sessionId: 'session-root' })
+  assert.equal(result.status, 200)
+  assert.deepEqual(result.body.deletedSessionIds, ['session-root'])
 })
 
-test('reports session-missing when nothing is stored for the id', async () => {
-  const ctx = fakeContext({ snapshots: [], archived: ['session-zzzz'] })
-  await assert.rejects(host.deleteArchivedSession(ctx, 'session-zzzz'), { code: 'session-missing' })
+test('refuses a Session that is not archived and never calls the registry', async () => {
+  const { ctx, calls } = fakeContext({ archived: [] })
+  const result = await remove(ctx, { sessionId: 'session-root' })
+  assert.equal(result.status, 409)
+  assert.equal(result.body.error.code, 'not-archived')
+  assert.deepEqual(calls, [])
 })
 
-test('deletes an archived but never-materialized Session through its cache record', async () => {
-  const id = 'session-yyyy'
-  const cacheDir = join(home, 'storages', 'session_projcache', 'sessions')
-  await mkdir(cacheDir, { recursive: true })
-  const cacheFile = join(cacheDir, `${id}.json`)
-  await writeFile(cacheFile, '{}')
-  const ctx = fakeContext({ snapshots: [], archived: [id] })
-  const result = await host.deleteArchivedSession(ctx, id)
-  assert.deepEqual(result.deletedSessionIds, [id])
-  assert.equal(result.removed[0].paths.length > 0, true)
-  await assert.rejects(readFile(cacheFile))
-})
-
-test('refuses a Session whose agent is still live', async () => {
-  const id = 'session-cccc'
-  const location = await materialize(id)
-  const ctx = fakeContext({ snapshots: [snapshot(id, location)], archived: [id], live: [id] })
-  await assert.rejects(host.deleteArchivedSession(ctx, id, { graceMs: 20 }), { code: 'session-retained' })
-  assert.equal((await readFile(location)).length > 0, true)
-})
-
-test('names a running turn separately from a merely retained conversation', async () => {
-  const id = 'session-rrrr'
-  const location = await materialize(id)
-  const ctx = fakeContext({
-    snapshots: [snapshot(id, location)],
-    archived: [id],
-    live: [id],
-    liveSessions: new Set([id]),
-    turnBoundary: { [id]: { openTurnStartSeq: 7 } },
-  })
-  await assert.rejects(host.deleteArchivedSession(ctx, id, { graceMs: 20 }), { code: 'session-running' })
-  assert.equal((await readFile(location)).length > 0, true)
-})
-
-test('waits for an Agent that unloads right after the request starts', async () => {
-  const id = 'session-wwww'
-  const location = await materialize(id)
-  const live = new Set([id])
-  const ctx = fakeContext({ snapshots: [snapshot(id, location)], archived: [id], live })
-  setTimeout(() => { live.delete(id) }, 60)
-  const result = await host.deleteArchivedSession(ctx, id, { graceMs: 1000 })
-  assert.deepEqual(result.deletedSessionIds, [id])
-  await assert.rejects(readFile(location))
-})
-
-test('refuses path traversal and malformed ids before touching the registry', async () => {
-  const ctx = fakeContext({ snapshots: [], archived: [] })
-  for (const id of ['../outside', 'a/b', '', 'x'.repeat(300)]) {
-    await assert.rejects(host.deleteArchivedSession(ctx, id), { code: 'invalid-session-id' })
+test('rejects malformed ids before touching the registry', async () => {
+  const { ctx, calls } = fakeContext({ archived: ['../session', 'bad id', ''] })
+  for (const sessionId of ['../session', 'bad id', '', 'a/b', 42]) {
+    const result = await remove(ctx, { sessionId })
+    assert.equal(result.status, 400, `id ${String(sessionId)}`)
+    assert.equal(result.body.error.code, 'invalid-session-id')
   }
-  assert.equal(ctx.calls.unarchived.length, 0)
+  assert.deepEqual(calls, [])
 })
 
-test('cascades to subagent descendants but keeps forks and side Sessions', async () => {
-  const root = 'session-dddd'
-  const child = 'session-eeee'
-  const grandchild = 'session-ffff'
-  const fork = 'session-gggg'
-  const side = 'session-hhhh'
-  const rootLocation = await materialize(root)
-  const childLocation = await materialize(child)
-  const grandchildLocation = await materialize(grandchild)
-  const forkLocation = await materialize(fork)
-  const sideLocation = await materialize(side)
-  const ctx = fakeContext({
-    snapshots: [
-      snapshot(root, rootLocation),
-      snapshot(child, childLocation, { origin: 'subagent', parentSession: root }),
-      snapshot(grandchild, grandchildLocation, { origin: 'subagent', parentSession: child }),
-      snapshot(fork, forkLocation, { parentSession: root }),
-      snapshot(side, sideLocation, { origin: 'side', parentSession: root }),
-    ],
-    archived: [root],
-  })
-  const result = await host.deleteArchivedSession(ctx, root)
-  assert.deepEqual(result.deletedSessionIds, [root, child, grandchild])
-  for (const path of [rootLocation, childLocation, grandchildLocation]) await assert.rejects(readFile(path))
-  assert.equal((await readFile(forkLocation)).length > 0, true)
-  assert.equal((await readFile(sideLocation)).length > 0, true)
+test('maps every registry deletion refusal to a stable route code', async () => {
+  const cases = [
+    ['WorkspaceUnknownSessionError', 409, 'session-missing'],
+    ['WorkspaceSessionDeleteOriginError', 409, 'session-subagent'],
+    ['WorkspaceSessionDeleteUnsupportedError', 503, 'delete-unsupported'],
+    ['WorkspaceSessionReleaseTimeoutError', 409, 'session-retained'],
+    ['SessionAlreadyOwnedError', 409, 'session-retained'],
+    ['WorkspaceSessionDeleteFailedError', 500, 'delete-failed'],
+    ['SomeUnexpectedError', 500, 'internal'],
+  ]
+  for (const [name, status, code] of cases) {
+    const { ctx } = fakeContext({ archived: ['session-root'], fail: name })
+    const result = await remove(ctx, { sessionId: 'session-root' })
+    assert.equal(result.status, status, name)
+    assert.equal(result.body.error.code, code, name)
+  }
 })
 
-test('refuses a directory that holds no Session log', async () => {
-  const id = 'session-iiii'
-  const stray = join(home, 'not-a-session', id)
-  await mkdir(stray, { recursive: true })
-  await writeFile(join(stray, 'important.txt'), 'keep me')
-  await materialize(id, { projection: false })
-  const location = join(stray, 'session.v4.jsonl.zstd')
-  const ctx = fakeContext({ snapshots: [snapshot(id, location)], archived: [id] })
-  await assert.rejects(host.deleteArchivedSession(ctx, id), { code: 'unsafe-path' })
-  assert.equal((await readFile(join(stray, 'important.txt'), 'utf8')), 'keep me')
+test('an older registry without deleteSession is refused, not faked', async () => {
+  const registry = { get archivedSessionIds() { return ['session-root'] } }
+  const { ctx } = fakeContext({ archived: ['session-root'], registry })
+  const result = await remove(ctx, { sessionId: 'session-root' })
+  assert.equal(result.status, 503)
+  assert.equal(result.body.error.code, 'delete-unsupported')
 })
 
-test('HTTP contract: success, method, body, and refusal statuses', async () => {
-  const id = 'session-jjjj'
-  const location = await materialize(id)
-  const ctx = fakeContext({ snapshots: [snapshot(id, location)], archived: [id] })
-  const ok = await post(ctx, { sessionId: id })
-  assert.equal(ok.status, 200)
-  assert.equal(ok.body.ok, true)
-  assert.deepEqual(ok.body.deletedSessionIds, [id])
+test('a registry that does not expose its archive set is refused', async () => {
+  const { ctx } = fakeContext({ registry: {} })
+  const result = await remove(ctx, { sessionId: 'session-root' })
+  assert.equal(result.status, 503)
+  assert.equal(result.body.error.code, 'registry-unavailable')
+})
 
-  const notArchivedCtx = fakeContext({ snapshots: [snapshot('session-kkkk', location)], archived: [] })
-  const refused = await post(notArchivedCtx, { sessionId: 'session-kkkk' })
-  assert.equal(refused.status, 409)
-  assert.equal(refused.body.error.code, 'not-archived')
+test('HTTP contract: methods, malformed and oversized bodies', async () => {
+  const { ctx } = fakeContext({ archived: ['session-root'] })
+  const getResponse = await host.handleDeleteRequest(ctx, new Request('http://127.0.0.1/api/session.delete', { method: 'GET' }))
+  assert.equal(getResponse.status, 405)
 
-  const malformed = await post(ctx, 'not json')
+  const malformed = await remove(ctx, '{oops')
   assert.equal(malformed.status, 400)
   assert.equal(malformed.body.error.code, 'invalid-body')
 
-  const getRequest = new Request('http://127.0.0.1/api/session.delete', { method: 'GET' })
-  const getResponse = await host.handleDeleteRequest(ctx, getRequest)
-  assert.equal(getResponse.status, 405)
+  const arrayBody = await remove(ctx, [])
+  assert.equal(arrayBody.status, 400)
+  assert.equal(arrayBody.body.error.code, 'invalid-body')
+
+  const huge = await remove(ctx, JSON.stringify({ sessionId: 'session-root', pad: 'x'.repeat(5000) }))
+  assert.equal(huge.status, 413)
+  assert.equal(huge.body.error.code, 'body-too-large')
+})
+
+test('the plugin no longer ships its own on-disk deletion helpers', () => {
+  for (const name of ['collectTargets', 'removeSessionArtifacts', 'assertTargetsReleased', 'projectionCacheFile']) {
+    assert.equal(host[name], undefined, `${name} should be gone`)
+  }
+  assert.equal(typeof host.deleteArchivedSession, 'function')
 })
 
 test('cleanup', async () => {
