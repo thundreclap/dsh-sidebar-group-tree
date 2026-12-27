@@ -64,6 +64,9 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
 - **＋** starts a new conversation in that Workspace (official create path).
 - Create a group in that Workspace; names are trimmed, limited to 80 characters, and may not duplicate another
   group in the same Workspace.
+- The row menu (⋯ or right click) offers **Archive all conversations**, **Edit workspace…** (official 0.4
+  dialog: rename and add/remove folders), and **Delete workspace…** (registration only; Sessions and files stay).
+- The toolbar **＋** opens the official directory picker and adopts the chosen directory as a Workspace.
 
 #### Group rows
 - Fold / unfold, with a live count of visible Sessions.
@@ -235,6 +238,9 @@ MIT © 2026 Cai Zixin
 - 折叠/展开。
 - **＋** 在该工作区新建会话（走官方创建路径）。
 - 新建分组；名称会去空格、限 80 字符，同一工作区内不允许重名。
+- 行菜单（⋯ 或右键）提供 **归档全部会话**、**编辑工作区…**（官方 0.4 对话框：改名、增删文件夹）、
+  **删除工作区…**（只移除注册，会话和文件保留）。
+- 工具栏 **＋** 打开官方目录选择器，把选中的目录添加为工作区。
 
 #### 分组行
 - 折叠/展开，实时显示可见会话数。
