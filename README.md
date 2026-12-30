@@ -1,7 +1,7 @@
 # dsh-sidebar-group-tree
 
-> DSH 0.3 sidebar plugin — Workspace → group → Session, with archive/delete/refresh in place.
-> DSH 0.3 侧栏插件 —— 工作区 → 分组 → 会话三级列表，归档/删除/刷新齐全。
+> DSH 0.4 sidebar plugin — Workspace → group → Session, with archive/delete/refresh in place.
+> DSH 0.4 侧栏插件 —— 工作区 → 分组 → 会话三级列表，归档/删除/刷新齐全。
 
 [English](#english) · [中文](#中文)
 
@@ -36,6 +36,12 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
   `sidebar.workspaces` slot. The official `ui-workspace` occupant stays registered at priority `0` and every
   official Host service keeps running (session store, Workspace registry, dialogs, directory flow). If this
   plugin throws while rendering or is disabled, DSH falls back to the official browser automatically.
+  The official occupant's child slots stay declared while it is shadowed. This plugin mirrors the current
+  winners of `sidebar.workspaces.header.action`, `sidebar.workspaces.directoryFlow`,
+  `sidebar.session.row.leading` and `sidebar.session.row.trailing` into relay slots it declares itself, and
+  renders the contributors' own components, inject faces and locales in its tree. Session and Workspace
+  menus also append actions other plugins contribute through `ctx.contextMenus.resolve()`, so extensions
+  such as *open in app* keep working.
 - **Per-Workspace groups.** Groups belong to one Workspace; the same group name can exist in different
   Workspaces. Sessions keep their official Workspace membership — grouping never moves a Session between
   Workspaces.
@@ -66,7 +72,11 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
   group in the same Workspace.
 - The row menu (⋯ or right click) offers **Archive all conversations**, **Edit workspace…** (official 0.4
   dialog: rename and add/remove folders), and **Delete workspace…** (registration only; Sessions and files stay).
-- The toolbar **＋** opens the official directory picker and adopts the chosen directory as a Workspace.
+  Third-party `workspace` context-menu actions (for example **Show in folder**) are appended before the final
+  delete item.
+- The toolbar **＋** opens the official directory flow (`sidebar.workspaces.directoryFlow`; it falls back to
+  `uiWorkspace.pickDirectory()` when no flow occupant exists), adopts the chosen directory as a Workspace, and
+  opens a new Session in it — the official add-workspace behavior.
 
 #### Group rows
 - Fold / unfold, with a live count of visible Sessions.
@@ -77,6 +87,9 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
 #### Session rows
 - Status dot, title, and a relative timestamp (`刚刚 / 3 分钟前 / 2 小时前 / 5 天前`), localized through the
   official translator.
+- Official row extensions: a clock mark from the schedule plugin (`sidebar.session.row.leading`) appears beside
+  the status dot on idle, non-archived rows; a change-request glyph (`sidebar.session.row.trailing`) appears
+  after the timestamp. Both render the contributors' own components.
 - Hover **⋯** menu:
   - **Open** the conversation;
   - **Pin / unpin** the conversation;
@@ -92,6 +105,11 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
     state are removed — irreversible. Host refusals are mapped to readable messages:
     `session-missing` → already gone, refresh; `session-retained` / `session-active` → the Host still holds
     it (close it or restart DSH); `session-running` → a turn is still running; `not-archived` → retry shortly.
+  - Below its own items the menu appends the actions other plugins contribute to the official `session` context
+    menu (`ctx.contextMenus.resolve()`), e.g. **Open in…** grouped actions. Labels, disabled state, danger
+    styling and callbacks come from the official registry; nested items are shown indented under their parent
+    label. The official ui-workspace actions this plugin already reproduces (pin, rename, read-state, fork,
+    copy id, archive) are filtered out to avoid duplicates.
 - Titles can be filtered from the toolbar; filtering matches titles only and hides empty groups.
 - **Right-click a Session row** to open the same menu as the `⋯` button (the browser menu is suppressed).
 - **Pinned Sessions** show a small pin marker next to the title; every row-menu entry carries its own line icon.
@@ -99,7 +117,8 @@ adds the missing per-row actions (archive, unarchive, delete) without taking ove
   and `--dsh-content-font-delta`; the terminal font-size stepper only sizes terminal cells, by design.
 
 #### Toolbar
-- Filter input, "show archived" toggle (persisted), refresh data, reload page.
+- Filter input, "show archived" toggle (persisted), relayed `header.action` buttons (for example the exec-host
+  "add a folder on another machine" button when that plugin is installed), refresh data, reload page.
 
 #### Document API
 - `GET /api/sidebar-groups` → `{ doc, warnings }`.
@@ -125,6 +144,11 @@ sidebar.workspaces  priority -1  ───────►  exact Fetch route /ap
 The client keeps one in-memory copy of the document, applies group/user gestures optimistically, and persists
 the whole document. Concurrent writers (e.g. another bridge plugin) are handled by reading the file fresh on
 the Host before each save; the Host always returns the accepted document.
+
+The relay slots mirror only the current **winners** of the four official slots named above; each mirror
+re-registers the contributor's component, inject face, locale, id, order and label, and a `slots/changed`
+listener keeps the relays in step with plugin load/unload and shadowing. Entries that declare child slots or
+store seats are skipped.
 
 ### Data
 
@@ -173,6 +197,15 @@ the Host before each save; the Host always returns the accepted document.
 - The page holds an in-memory copy: if another process rewrites the file while the page is open, the page's next
   save wins until the next refresh (press ⟳).
 - UI strings cover English and Chinese only.
+- Only the four official sidebar slots above are relayed. `sidebar.session.row.hover` (hover-card sections),
+  `sidebar.workspaces.session.row.action` (official hover quick buttons) and the legacy
+  `sidebar.workspaces.session.menu.item` are not relayed yet.
+- Relayed contributions mount through this plugin's own relay entries. A contributor that declares child slots
+  or a store seat is skipped, and an enabled `__unstable_enable_client_isolation` stylesheet is not re-scoped for
+  the relayed copy.
+- Appended context-menu actions are presentation views resolved from the official registry; nested actions are
+  drawn inline instead of as the official floating submenu, and only `session` and `workspace` targets are
+  augmented.
 
 ### Tests
 
@@ -180,7 +213,7 @@ the Host before each save; the Host always returns the accepted document.
 node test/host.test.mjs && node test/delete.test.mjs && node test/client.test.mjs
 # host 17: normalization, routes (groups/rename/pin/delete), atomic write, HTTP round-trip, DSH_HOME fallback
 # delete 10: archived-only purge, missing/not-archived refusals, cascade, unsafe paths, HTTP contract
-# client 10: registration, tree building, filters, menus, preferences, theme tokens
+# client 13: registration, relay mirroring, context-menu filtering, tree building, filters, menus, preferences, theme tokens
 ```
 
 ### License
@@ -216,6 +249,10 @@ MIT © 2026 Cai Zixin
 - **非侵入式影射**：以 `priority: -1` 注册到单占位 `sidebar.workspaces`，官方 `ui-workspace` 的 occupant
   仍以 `priority: 0` 注册、所有官方 Host 服务（会话存储、工作区注册表、目录选择、弹窗）照常运行；本插件
   渲染出错或被停用，DSH 会自动回退到官方浏览区。
+  官方 occupant 被子影射后其子槽声明仍然存在。本插件把 `sidebar.workspaces.header.action`、
+  `sidebar.workspaces.directoryFlow`、`sidebar.session.row.leading`、`sidebar.session.row.trailing` 的当前
+  贡献者镜像到本插件自己声明的中转槽中，按原样渲染贡献者的组件、inject 与 locale；会话/工作区菜单还会
+  通过 `ctx.contextMenus.resolve()` 追加其它插件的菜单动作（子项以内联缩进分组显示），例如「在应用中打开」。
 - **按工作区分组**：分组属于某一个工作区，同名分组可以出现在不同工作区；会话的官方工作区归属不变，
   归组不搬工作区。
 - **三种行**：命名分组、**未分组**桶、**已归档**桶（只在打开“显示归档”时出现）；空桶不显示。
@@ -240,7 +277,9 @@ MIT © 2026 Cai Zixin
 - 新建分组；名称会去空格、限 80 字符，同一工作区内不允许重名。
 - 行菜单（⋯ 或右键）提供 **归档全部会话**、**编辑工作区…**（官方 0.4 对话框：改名、增删文件夹）、
   **删除工作区…**（只移除注册，会话和文件保留）。
-- 工具栏 **＋** 打开官方目录选择器，把选中的目录添加为工作区。
+  菜单末尾（最终删除项之前）追加其它插件的 `workspace` 菜单动作（例如「在文件夹显示」）。
+- 工具栏 **＋** 打开官方目录流程（`sidebar.workspaces.directoryFlow` 的自适应选择器；没有贡献者时回退到
+  `uiWorkspace.pickDirectory()`），把选中的目录添加为工作区，并在其中打开一个新会话（与官方添加工作区一致）。
 
 #### 分组行
 - 折叠/展开，实时显示可见会话数。
@@ -249,6 +288,8 @@ MIT © 2026 Cai Zixin
 
 #### 会话行
 - 状态点、标题、相对时间（`刚刚 / 3 分钟前 / 2 小时前 / 5 天前`），走官方翻译器本地化。
+- 官方行扩展：非归档且空闲的会话在状态点旁显示日程插件的时钟标记（`sidebar.session.row.leading`），
+  时间后显示 forge 插件的变更请求图标（`sidebar.session.row.trailing`）；两者直接渲染贡献者自己的组件。
 - 悬停 **⋯** 菜单：
   - **打开** 会话；
   - **置顶 / 取消置顶**；
@@ -262,6 +303,9 @@ MIT © 2026 Cai Zixin
     再删除日志与缓存，不可恢复。宿主拒绝时按错误码给出可读原因：`session-missing` → 会话已不存在，请刷新；
     `session-retained` / `session-active` → 宿主仍占用（关掉窗口或重启 DSH）；`session-running` → 还有回合在跑；
     `not-archived` → 稍后再试。
+  - 菜单末尾追加其它插件通过官方 `session` contextMenus 贡献的动作（`ctx.contextMenus.resolve()`），
+    例如「在应用中打开」及子项（以内联缩进列表显示）；标签、禁用态、危险样式和回调都来自官方注册表。
+    本插件已复刻的官方 ui-workspace 动作（置顶/重命名/已读/分支/复制/归档）会被过滤掉，避免重复。
 - 工具栏过滤只匹配标题；过滤后空分组不显示。
 - **右键会话行**直接打开和 `⋯` 完全相同的菜单（屏蔽浏览器默认菜单）。
 - **置顶会话**会在标题旁显示小图钉标记；行菜单每一项都带对应的线性图标。
@@ -269,7 +313,8 @@ MIT © 2026 Cai Zixin
   `--dsh-content-font-delta` 缩放；「终端字号」按设计只影响终端单元格，不控制侧栏。
 
 #### 工具栏
-- 标题过滤输入框、显示归档开关（持久化）、刷新数据、重新加载页面。
+- 标题过滤输入框、显示归档开关（持久化）、中转的 `header.action` 按钮（例如安装 exec-host 后出现的“添加主机”）、
+  刷新数据、重新加载页面。
 
 #### 文档接口
 - `GET /api/sidebar-groups` → `{ doc, warnings }`。
@@ -293,6 +338,9 @@ sidebar.workspaces priority -1 ───────────► 精确 Fetch
 
 客户端内存里保存一份完整文档，操作先乐观更新再整体持久化；每次保存前 Host 会重新读文件再写，避免和
 其它写入方（例如 Cherry 桥接插件）互相覆盖，并返回最终接受的文档。
+
+中转槽只镜像上面四个官方槽当前的**生效贡献者**：每条镜像重新注册贡献者的组件、inject、locale、id、order
+与 label，并用 `slots/changed` 监听插件加载/卸载与影射变化；声明了子槽或 store 座的条目会被跳过。
 
 ### 数据
 
@@ -323,6 +371,13 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 - 单个 JSON 文档 + 文档级 revision，没有冲突合并 UI；
 - 页面持有内存副本：其它进程在你开着页面时重写文件，页面下一次保存会覆盖，直到你点 ⟳ 刷新；
 - UI 文案只有中英文。
+- 只中继了上面四个官方侧栏槽；`sidebar.session.row.hover`（悬停卡片分段）、
+  `sidebar.workspaces.session.row.action`（官方悬停快捷按钮）与旧的 `sidebar.workspaces.session.menu.item`
+  尚未接入。
+- 中继条目挂在本插件自己的槽位上；声明了子槽或 store 座的贡献者会被跳过，贡献者若开启了
+  `__unstable_enable_client_isolation` 样式隔离，中继后的副本不会自动重新归属作用域。
+- 追加的 contextMenus 动作只是官方注册表的展示视图；嵌套项以内联方式显示而非官方浮层子菜单，且只增强
+  `session` / `workspace` 两类目标。
 
 ### 测试
 
@@ -330,7 +385,7 @@ assignments / preferences）。Host 进程没有 `DSH_HOME` 时回退到 `~/.dsh
 node test/host.test.mjs && node test/delete.test.mjs && node test/client.test.mjs
 # host 17 项：归一化、路由（分组/重命名/置顶/删除）、原子写、HTTP 往返、DSH_HOME 回退
 # delete 10 项：仅归档可删、缺失/未归档拒绝、级联、危险路径、HTTP 契约
-# client 10 项：注册、树构建、过滤、菜单定位、偏好、主题 token
+# client 13 项：注册、中转镜像、菜单过滤、树构建、过滤、菜单定位、偏好、主题 token
 ```
 
 ### 许可证

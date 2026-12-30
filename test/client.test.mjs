@@ -106,10 +106,126 @@ test('registers a lower-priority occupant of the single sidebar.workspaces slot'
   assert.equal(registration.priority, -1)
   assert.equal(registration.locale, 'dsh-sidebar-groups')
   assert.equal(typeof component, 'function')
+  assert.deepEqual(Object.keys(registration.children).sort(), [
+    'sidebar-groups.relay.directoryFlow',
+    'sidebar-groups.relay.header.action',
+    'sidebar-groups.relay.session.row.leading',
+    'sidebar-groups.relay.session.row.trailing',
+  ])
+  assert.equal(registration.children['sidebar-groups.relay.header.action'].kind, 'list')
+  assert.equal(registration.children['sidebar-groups.relay.directoryFlow'].kind, 'single')
+  assert.equal(registration.children['sidebar-groups.relay.session.row.leading'].inline, true)
+  assert.equal(registration.children['sidebar-groups.relay.session.row.trailing'].inline, true)
   const props = registration.inject()
-  for (const key of ['openSession', 'startSession', 'archiveSession', 'unarchiveSession', 'deleteSession', 'refreshSessions', 'reloadGroups']) {
+  for (const key of ['openSession', 'startSession', 'archiveSession', 'unarchiveSession', 'deleteSession', 'refreshSessions', 'reloadGroups', 'createWorkspace', 'hasDirectoryFlow', 'resolveContextMenu']) {
     assert.equal(typeof props[key], 'function', `missing injected ${key}`)
   }
+})
+
+test('relays official sidebar extension winners into our own slots and withdraws stale mirrors', () => {
+  const { exports } = loadBundle()
+  const registrations = []
+  const source = {}
+  const listeners = []
+  const Header = function Header() {}
+  const Flow = function Flow() {}
+  const Leading = function Leading() {}
+  const Skipped = function Skipped() {}
+  const Trailing = function Trailing() {}
+  const headerInject = () => ({ face: true })
+  const leadingInject = () => ({ catalog: true })
+  source['sidebar.workspaces.header.action'] = [
+    { component: Header, options: { id: 'exec-host.add', order: 25 }, locale: 'exec-host', inject: headerInject },
+  ]
+  source['sidebar.workspaces.directoryFlow'] = [{ component: Flow, options: {} }]
+  source['sidebar.session.row.leading'] = [
+    { component: Leading, options: { id: 'schedule-mark', order: 10 }, locale: 'schedule', inject: leadingInject },
+    { component: Skipped, options: { id: 'with-children' }, children: { 'child.slot': { kind: 'list', scope: 'root' } } },
+  ]
+  const ctx = {
+    effect: (callback) => { callback(); return () => {} },
+    get: () => undefined,
+    locale: { register: () => () => {} },
+    on: (name, listener) => { if (name === 'slots/changed') listeners.push(listener); return () => {} },
+    slots: {
+      inject: (name, callback) => { callback(); return () => {} },
+      register: (registration, component) => {
+        const record = { registration, component, disposed: false }
+        registrations.push(record)
+        return () => { record.disposed = true }
+      },
+      entriesOfSlot: (name) => source[name] ?? [],
+    },
+  }
+  exports.apply(ctx)
+  const main = registrations.find((record) => record.registration.name === 'sidebar.workspaces')
+  assert.ok(main, 'the sidebar occupant registers first')
+  const mirrors = (name) => registrations.filter((record) => record.registration.name === name && record !== main)
+  const header = mirrors('sidebar-groups.relay.header.action')
+  assert.equal(header.length, 1)
+  assert.equal(header[0].component, Header)
+  assert.equal(header[0].registration.id, 'exec-host.add')
+  assert.equal(header[0].registration.order, 25)
+  assert.equal(header[0].registration.locale, 'exec-host')
+  assert.equal(header[0].registration.inject, headerInject)
+  assert.equal(mirrors('sidebar-groups.relay.directoryFlow').length, 1)
+  assert.equal(mirrors('sidebar-groups.relay.directoryFlow')[0].component, Flow)
+  assert.equal(mirrors('sidebar-groups.relay.directoryFlow')[0].registration.id, undefined)
+  const leading = mirrors('sidebar-groups.relay.session.row.leading')
+  assert.equal(leading.length, 1, 'entries that declare child slots are not mirrored')
+  assert.equal(leading[0].component, Leading)
+  assert.equal(mirrors('sidebar-groups.relay.session.row.trailing').length, 0)
+  // A source winner leaving withdraws its mirror; a new trailing winner is mirrored.
+  source['sidebar.session.row.leading'] = []
+  source['sidebar.session.row.trailing'] = [{ component: Trailing, options: { id: 'forge-panel.row', order: 10 }, locale: 'forge-panel' }]
+  for (const listener of listeners) {
+    listener('sidebar.session.row.leading')
+    listener('sidebar.session.row.trailing')
+  }
+  assert.equal(leading[0].disposed, true)
+  const trailing = mirrors('sidebar-groups.relay.session.row.trailing')
+  assert.equal(trailing.length, 1)
+  assert.equal(trailing[0].component, Trailing)
+  assert.equal(trailing[0].registration.locale, 'forge-panel')
+})
+
+test('relayRegistration copies the official registration shape and refuses unsafe entries', () => {
+  const { exports } = loadBundle()
+  const relay = exports.__testing.relayRegistration
+  const component = () => null
+  const inject = () => ({})
+  const list = relay('list', 'relay.slot', { component, options: { id: 'mark', order: 10 }, locale: 'schedule', inject })
+  assert.equal(list.name, 'relay.slot')
+  assert.equal(list.id, 'mark')
+  assert.equal(list.order, 10)
+  assert.equal(list.locale, 'schedule')
+  assert.equal(list.inject, inject)
+  assert.equal(relay('single', 'relay.slot', { component, options: {} }).name, 'relay.slot')
+  assert.equal(relay('list', 'relay.slot', { component, options: {} }), null, 'list entries need an id')
+  assert.equal(relay('single', 'relay.slot', { component, options: {}, children: {} }), null)
+  assert.equal(relay('single', 'relay.slot', { component, options: {}, store: {} }), null)
+  assert.equal(relay('single', 'relay.slot', { options: {} }), null)
+})
+
+test('extraMenuViews keeps third-party actions and drops the official actions our menu already has', () => {
+  const { exports } = loadBundle()
+  const keep = exports.__testing.extraMenuViews
+  const session = keep('session', [
+    { id: 'session.pin/pin', label: 'Pin' },
+    { id: 'session.archive/archive', label: 'Archive' },
+    { id: 'open-in-app.openWith/openWith', label: 'Open in', children: [{ id: 'open-in-app.openWith/openWith/app:vscode' }] },
+  ])
+  assert.deepEqual(plain(session.map((view) => view.id)), ['open-in-app.openWith/openWith'])
+  const workspace = keep('workspace', [
+    { id: 'workspace.edit/edit' },
+    { id: 'workspace.delete/delete' },
+    { id: 'workspace.archiveAllSessions/archiveAllSessions' },
+    { id: 'open-in-app.workspace/openFolder' },
+  ])
+  assert.deepEqual(plain(workspace.map((view) => view.id)), ['open-in-app.workspace/openFolder'])
+  assert.deepEqual(plain(keep('session', null)), [])
+  assert.deepEqual(plain(keep('session', [{ label: 'no id' }])), [])
+  assert.deepEqual(plain(keep('other', [{ id: 'x/y' }]).map((view) => view.id)), ['x/y'])
 })
 
 test('buildTree renders Workspace → group → Session and keeps per-Workspace groups', () => {
@@ -257,6 +373,16 @@ test('bundle stays on theme tokens and the shared React copy', () => {
   assert.match(source, /--dsh-content-font-delta/)
   assert.match(source, /useMemo/)
   assert.match(source, /--dsw-alias-bg-layer-2/)
+  assert.match(source, /sidebar-groups\.relay\.header\.action/)
+  assert.match(source, /slots\/changed/)
+  assert.match(source, /entriesOfSlot/)
+  assert.match(source, /contextMenus/)
+  assert.match(source, /resolveContextMenu/)
+  assert.match(source, /extraMenuViews/)
+  assert.match(source, /renderSlot\(RELAY_SLOT\.headerAction/)
+  assert.match(source, /renderSlot\(RELAY_SLOT\.directoryFlow/)
+  assert.match(source, /renderSlot\(RELAY_SLOT\.rowLeading/)
+  assert.match(source, /renderSlot\(RELAY_SLOT\.rowTrailing/)
   assert.doesNotMatch(source, /--dsw-alias-bg-overlay/)
   assert.doesNotMatch(source, /from '@deepseek-ai\//)
   assert.match(source, /require\('react-dom'\)/)
