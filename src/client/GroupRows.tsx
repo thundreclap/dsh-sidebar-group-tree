@@ -1,7 +1,7 @@
 /** Group rows rendered inside the official WorkspaceBrowser tree, using the official row markup and CSS. */
 import { useId } from 'react'
 import clsx from 'clsx'
-import { IconLayersOutlineRegular, IconTriangleRightFillRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconTriangleRightFillRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import rowsCss from '../vendor/ui-workspace/rows/Rows.module.css'
 
 /**
@@ -25,7 +25,7 @@ export function CustomGroupRow({ group, count, collapsed, onToggle, renderFactor
       {...getTriggerProps(target, undefined, menuOpener)}
     >
       <span className={clsx(rowsCss.slot, rowsCss.folder)}>
-        <IconLayersOutlineRegular />
+        {collapsed ? <IconChevronRightOutlineRegular /> : <IconChevronDownOutlineRegular />}
       </span>
       <span className={clsx(rowsCss.slot, rowsCss.chevron)}>
         <IconTriangleRightFillRegular className={clsx(rowsCss.arrow, !collapsed && rowsCss.arrowOpen)} />
@@ -56,7 +56,7 @@ export function UngroupedGroupRow({ label, count, collapsed, onToggle, rowKey })
       onClick={onToggle}
     >
       <span className={clsx(rowsCss.slot, rowsCss.folder)}>
-        <IconLayersOutlineRegular />
+        {collapsed ? <IconChevronRightOutlineRegular /> : <IconChevronDownOutlineRegular />}
       </span>
       <span className={clsx(rowsCss.slot, rowsCss.chevron)}>
         <IconTriangleRightFillRegular className={clsx(rowsCss.arrow, !collapsed && rowsCss.arrowOpen)} />

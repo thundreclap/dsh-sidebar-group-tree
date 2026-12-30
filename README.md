@@ -51,7 +51,7 @@ actions.
 - Group rows and dialogs live in `src/client/GroupRows.tsx`, `src/client/GroupDialogs.tsx`,
   `src/client/GroupTree.tsx` (render wiring), `src/client/group-tree-core.js` (pure partition/count plan) and
   `src/client/groups.js` / `groups-core.js`; there is no custom stylesheet. Group rows reuse the official
-  `Rows.module.css` row markup/classes and official layers (group), chevron and context-menu icons; dialogs reuse the
+  `Rows.module.css` row markup/classes and official chevron-down/right group-state icons (hover: official triangle arrow), plus context-menu icons; dialogs reuse the
   official `EditProjectDialog.module.css` name-input/error styles, `WorkspaceBrowser.module.css` delete-action
   class and the shared `Modal`/`Button` primitives. The edits inside the vendored official tree are limited to a
   small `SessionTree` call into `GroupTree` (group partition lives in our module now), group props/dialog mount
@@ -75,7 +75,7 @@ mode; keyboard shortcuts; all official context menus and extension slots.
   deletes Sessions; they move back to the Ungrouped bucket.
 - **File into "…"** / **Remove from group** in the Session context menu. Sessions without a group appear under the
   fixed Ungrouped bucket whenever the Workspace has at least one named group.
-- Group rows are collapsible; the collapsed state is local to the page (not persisted). Group rows follow the
+- Group rows are collapsible and show official `IconChevronDownOutlineRegular` when open / `IconChevronRightOutlineRegular` when collapsed (the official hover triangle arrow still appears on hover); the collapsed state is local to the page (not persisted). Group rows follow the
   official Workspace expansion: collapsing a Workspace hides its group rows and Sessions (no empty groups), and
   expanding it shows them again. Selecting a Session never prevents collapsing its group: the current Session's
   group auto-expands only while it has no explicit collapse choice, and a reveal request forces it open.
@@ -199,7 +199,7 @@ see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
   归入/移出分组、永久删除会话。官方 ui-workspace 的动作和其它插件的动作全部原样出现。
 - 分组行、对话框、分组文档 store 位于 `src/client/GroupRows.tsx`、`GroupDialogs.tsx`、`GroupTree.tsx`（渲染接线）、
   `group-tree-core.js`（纯分区/计数计划）、`groups.js` / `groups-core.js`，**没有自定义样式表**：分组行复用官方
-  `Rows.module.css` 的行结构/类名与官方 layers（分组）、箭头、菜单图标；对话框复用官方 `EditProjectDialog.module.css` 的
+  `Rows.module.css` 的行结构/类名与官方分组状态图标（展开 `IconChevronDownOutlineRegular` / 折叠 `IconChevronRightOutlineRegular`，悬停时官方三角箭头）及菜单图标；对话框复用官方 `EditProjectDialog.module.css` 的
   输入框/错误样式、`WorkspaceBrowser.module.css` 的删除按钮样式与共享 `Modal`/`Button`；对 vendored 官方树的改动
   已收敛为 `SessionTree` 里调用 `GroupTree` 的一小段接线、分组 props/对话框挂载与中转槽名，见
   `src/vendor/ui-workspace/rows/WorkspaceBrowser.tsx` 的注释。
@@ -217,7 +217,7 @@ hover 卡片、状态点、行内快捷按钮（置顶/归档）、「展开其�
 - 分组行菜单（右键或 `⋯`）里的 **重命名**、**删除分组**。删除分组不删会话，会话回到“未分组”。
 - 会话菜单里的 **归入“…”** 与 **移出分组**。工作区只要定义了命名分组，未归属的会话就显示在固定的“未分组”
   桶里。
-- 分组行可折叠/展开；折叠状态是页面本地状态，不持久化。分组行跟随官方 Workspace 展开状态：折叠工作区时
+- 分组行可折叠/展开，展开显示官方 `IconChevronDownOutlineRegular`、折叠显示官方 `IconChevronRightOutlineRegular`（悬停时仍显示官方三角箭头）；折叠状态是页面本地状态，不持久化。分组行跟随官方 Workspace 展开状态：折叠工作区时
   分组行与会话一起隐藏（不再出现空分组 0 条），展开后恢复。选中会话不妨碍折叠其所在分组：当前会话的分组
   仅在没有显式折叠选择时自动展开，显式折叠会保留；只有 reveal 请求会强制展开。
 - 分组层只作用于官方的“按工作区 / 按工作区树”视图；**单列表**和**搜索结果**完全保持官方行为（没有分组行）；
