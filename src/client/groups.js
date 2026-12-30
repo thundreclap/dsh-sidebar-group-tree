@@ -24,6 +24,17 @@ export function createGroupStore({ translate, fetchImpl = (...args) => fetch(...
   const getSnapshot = () => state
   const subscribe = (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }
 
+  /** Read one Host route payload; non-2xx or non-ok payloads throw the Host error message. */
+  const readPayload = async (response) => {
+    let payload = null
+    try { payload = await response.json() } catch { /* fall through */ }
+    if (!response.ok || payload === null || payload.ok !== true) {
+      const message = payload && payload.error && typeof payload.error.message === 'string' ? payload.error.message : `HTTP ${response.status}`
+      throw new Error(message)
+    }
+    return payload
+  }
+
   const saveDocument = (doc) => Promise.resolve().then(() => fetchImpl(GROUPS_ROUTE, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -34,26 +45,13 @@ export function createGroupStore({ translate, fetchImpl = (...args) => fetch(...
       preferences: doc.preferences !== null && typeof doc.preferences === 'object' ? doc.preferences : {},
       revision: doc.revision,
     }),
-  })).then(async (response) => {
-    let payload = null
-    try { payload = await response.json() } catch { /* fall through */ }
-    if (!response.ok || payload === null || payload.ok !== true) {
-      const message = payload && payload.error && typeof payload.error.message === 'string' ? payload.error.message : `HTTP ${response.status}`
-      throw new Error(message)
-    }
-    return normalizeDocument(payload.doc)
-  })
+  })).then(async (response) => normalizeDocument((await readPayload(response)).doc))
 
   const load = (options = {}) => Promise.resolve().then(() => fetchImpl(GROUPS_ROUTE, {
     method: 'GET',
     credentials: 'same-origin',
   })).then(async (response) => {
-    let payload = null
-    try { payload = await response.json() } catch { /* fall through */ }
-    if (!response.ok || payload === null || payload.ok !== true) {
-      const message = payload && payload.error && typeof payload.error.message === 'string' ? payload.error.message : `HTTP ${response.status}`
-      throw new Error(message)
-    }
+    const payload = await readPayload(response)
     const doc = normalizeDocument(payload.doc)
     const warnings = Array.isArray(payload.warnings) ? payload.warnings.filter((entry) => typeof entry === 'string') : []
     setState({ doc, loading: false, ...(options.keepError === true ? {} : { error: warnings.length > 0 ? warnings.join(' · ') : '' }) })

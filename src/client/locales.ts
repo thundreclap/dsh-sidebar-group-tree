@@ -1,8 +1,6 @@
 /** Group-layer copy; the official WorkspaceBrowser keeps its own `workspace` locale seat. */
 export const FALLBACK = {
-  ungroupedWorkspace: 'Ungrouped',
   ungrouped: 'Ungrouped',
-  archived: 'Archived',
   newGroup: 'New group',
   more: 'More',
   rename: 'Rename',
@@ -25,7 +23,6 @@ export const FALLBACK = {
   actionFailed: 'Action failed: {message}',
   nameTaken: 'A group with that name already exists.',
   nameInvalid: 'Enter a group name of at most 80 characters.',
-  loading: 'Loading groups…',
   loadFailed: 'Groups could not be loaded: {message}',
   empty: 'No conversations match.',
   dialogCreateTitle: 'New group',
@@ -42,9 +39,7 @@ export const FALLBACK = {
 export const DICTS = {
   en: FALLBACK,
   zh: {
-    ungroupedWorkspace: '未分组',
     ungrouped: '未分组',
-    archived: '已归档',
     newGroup: '新建分组',
     more: '更多',
     rename: '重命名',
@@ -67,7 +62,6 @@ export const DICTS = {
     actionFailed: '操作失败：{message}',
     nameTaken: '已经有同名分组了。',
     nameInvalid: '名称不能为空，且不超过 80 个字符。',
-    loading: '正在加载分组…',
     loadFailed: '分组加载失败：{message}',
     empty: '没有匹配的会话。',
     dialogCreateTitle: '新建分组',

@@ -28,13 +28,12 @@ export function planCustomGroups(groupState, workspaceId, visibleSessions, allSe
   const counts = new Map(groups.map((group) => [group.id, 0]))
   let unassignedCount = 0
   for (const node of allSessions) {
-    const key = sessionGroupKey(groupState, workspaceId, node.id)
-    if (key === '') unassignedCount += 1
-    else counts.set(key, (counts.get(key) ?? 0) + 1)
+    const key = assignments[node.id]
+    if (typeof key === 'string' && counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1)
+    else unassignedCount += 1
   }
   const ungroupedKey = `__ungrouped__:${accountKey}`
   return {
-    accountKey,
     groups: groups.map((group) => ({
       group,
       rows: buckets.get(group.id) ?? [],
