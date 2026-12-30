@@ -1,7 +1,8 @@
-/** Create / rename / delete dialogs for the group layer, over the shared Modal and Button primitives. */
+/** Create / rename / delete dialogs for the group layer, using the official Modal/Button/CSS patterns. */
 import { useState } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import css from './groups.module.css'
+import editCss from '../vendor/ui-workspace/EditProjectDialog.module.css'
+import browserCss from '../vendor/ui-workspace/rows/WorkspaceBrowser.module.css'
 
 function NameDialog({ title, submitLabel, initial, onSubmit, onClose, t }) {
   const [name, setName] = useState(initial)
@@ -23,30 +24,27 @@ function NameDialog({ title, submitLabel, initial, onSubmit, onClose, t }) {
       open
       onClose={onClose}
       closeLabel={t('close')}
+      className={editCss.dialog}
       title={title}
       footer={(
         <>
           <Button variant="outline" onClick={onClose}>{t('cancel')}</Button>
-          <Button onClick={submit}>{submitLabel}</Button>
+          <Button variant="primary" onClick={submit}>{submitLabel}</Button>
         </>
       )}
     >
-      <label className={css.field}>
-        <span className={css.fieldLabel}>{t('groupNameLabel')}</span>
-        <input
-          className={css.input}
-          autoFocus
-          value={name}
-          maxLength={80}
-          aria-label={t('groupNameLabel')}
-          onChange={(event) => { setName(event.target.value); if (error !== '') setError('') }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') { event.preventDefault(); submit() }
-            else if (event.key === 'Escape') { onClose() }
-          }}
-        />
-      </label>
-      {error !== '' && <div className={css.dialogError} role="alert">{error}</div>}
+      <input
+        className={editCss.nameInput}
+        data-modal-autofocus
+        value={name}
+        maxLength={80}
+        aria-label={t('groupNameLabel')}
+        onChange={(event) => { setName(event.target.value); if (error !== '') setError('') }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') { event.preventDefault(); submit() }
+        }}
+      />
+      {error !== '' && <div className={editCss.error} role="alert">{error}</div>}
     </Modal>
   )
 }
@@ -57,13 +55,14 @@ function DeleteDialog({ group, onConfirm, onClose, t }) {
       open
       onClose={onClose}
       closeLabel={t('close')}
+      className={editCss.dialog}
       tone="warning"
       title={t('dialogDeleteTitle')}
       description={t('removeConfirm', { name: group.name })}
       footer={(
         <>
           <Button variant="outline" onClick={onClose}>{t('cancel')}</Button>
-          <Button variant="outline" className={css.dangerAction} onClick={onConfirm}>{t('delete')}</Button>
+          <Button variant="outline" className={browserCss.deleteAction} onClick={onConfirm}>{t('delete')}</Button>
         </>
       )}
     />

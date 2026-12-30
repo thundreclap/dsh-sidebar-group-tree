@@ -9,7 +9,6 @@ import {
 import { GroupDialogs } from '../../../client/GroupDialogs.tsx'
 import { CustomGroupRow, UngroupedGroupRow } from '../../../client/GroupRows.tsx'
 import { UNGROUPED_WORKSPACE } from '../../../client/groups-core.js'
-import groupCss from '../../../client/groups.module.css'
 import clsx from 'clsx'
 import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
 import {
@@ -664,6 +663,7 @@ function SessionTree({
                   onToggle={() => setCollapsedCustomGroups((previous) => ({ ...previous, [customGroup.id]: previous[customGroup.id] !== true }))}
                   renderFactorySlot={renderFactorySlot}
                   useContextMenu={useContextMenu}
+                  useContextMenuOpener={useContextMenuOpener}
                   t={translateGroup}
                 />
                 {collapsedGroup ? null : rows.map(renderSessionRow)}
@@ -1595,7 +1595,7 @@ export function WorkspaceBrowser({
 
       {/* Always-mounted seat keeps the region's flex slot while the list
           itself is wide-only. */}
-      {groupState?.error ? <div className={groupCss.errorBanner} role="alert">{groupState.error}</div> : null}
+      {groupState?.error ? <div className={css.renameError} role="alert" style={{ padding: '4px 12px 6px', marginTop: 0 }}>{groupState.error}</div> : null}
       <div
         ref={wide ? bindScrollerRef : undefined}
         className={clsx(css.listArea, collapsed && css.collapsing)}

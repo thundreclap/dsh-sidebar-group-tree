@@ -48,9 +48,12 @@ actions.
 - Menus are the official shared context-menu popup (`ctx.contextMenus`). Our additions are registered as
   contributions: new group, group rename/delete, assign/ungroup, and permanent Session delete. The official
   ui-workspace actions and other plugins' actions are therefore all present unchanged.
-- Group rows and dialogs live in `src/client/GroupRows.tsx`, `src/client/GroupDialogs.tsx`,
-  `src/client/groups.js` / `groups-core.js` and `groups.module.css`; the only edits inside the vendored official
-  tree are the group partition in `SessionTree` and the relay slot names. See the diff comments in
+- Group rows and dialogs live in `src/client/GroupRows.tsx`, `src/client/GroupDialogs.tsx` and
+  `src/client/groups.js` / `groups-core.js`; there is no custom stylesheet. Group rows reuse the official
+  `Rows.module.css` row markup/classes and official folder, chevron and context-menu icons; dialogs reuse the
+  official `EditProjectDialog.module.css` name-input/error styles, `WorkspaceBrowser.module.css` delete-action
+  class and the shared `Modal`/`Button` primitives. The only edits inside the vendored official tree are the
+  group partition in `SessionTree` and the relay slot names. See the diff comments in
   `src/vendor/ui-workspace/rows/WorkspaceBrowser.tsx`.
 
 ### Features
@@ -80,8 +83,8 @@ mode; keyboard shortcuts; all official context menus and extension slots.
 - Two extra header actions in the official header: **reload groups** (re-reads the Host group document) and
   **reload page** (same as F5). The official View options menu has its own persisted archive filter; the old
   `showArchived` preference in the group document is no longer used by the UI.
-- Plain `<input>`-based group name dialog and deletion confirmation built on the shared `Modal` / `Button`
-  primitives.
+- Group name dialog and deletion confirmation use the shared `Modal` / `Button` primitives with the official
+  dialog input/error/delete-action CSS classes (same look as the official Edit workspace / rename dialogs).
 
 ### Data
 
@@ -143,8 +146,8 @@ source against the new `dsh-client-ui-workspace` package and update `src/vendor/
 - Group collapse state is page-local; group document changes from another writer are not watched. Use the header
   **reload groups** action or reload the page to pick up external writes. The page still wins on its next save
   (same host-side whole-document semantics as before).
-- Group dialogs use the shared `Modal`/`Button` primitives but are our own UI; rename of Sessions and other
-  official dialogs come from the official plugin.
+- Group dialogs use the official dialog CSS and shared primitives, but their fields/flow (group name, delete
+  confirmation) are this plugin's; Session rename and other official dialogs come from the official plugin.
 - This plugin still needs its Host half (`lib/index.js`); the permanent-delete route is unchanged.
 
 ### License
@@ -190,8 +193,10 @@ see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - 菜单使用官方共享 popup（`ctx.contextMenus`）。本插件只注册自己的贡献项：新建分组、重命名/删除分组、
   归入/移出分组、永久删除会话。官方 ui-workspace 的动作和其它插件的动作全部原样出现。
 - 分组行、对话框、分组文档 store 位于 `src/client/GroupRows.tsx`、`GroupDialogs.tsx`、`groups.js` /
-  `groups-core.js`、`groups.module.css`；对 vendored 官方树的改动只有 `SessionTree` 里的分组分区和中转槽名，
-  见 `src/vendor/ui-workspace/rows/WorkspaceBrowser.tsx` 的注释。
+  `groups-core.js`，**没有自定义样式表**：分组行复用官方 `Rows.module.css` 的行结构/类名与官方文件夹、箭头、菜单图标；
+  对话框复用官方 `EditProjectDialog.module.css` 的输入框/错误样式、`WorkspaceBrowser.module.css` 的删除按钮样式与
+  共享 `Modal`/`Button`；对 vendored 官方树的改动只有 `SessionTree` 里的分组分区和中转槽名，见
+  `src/vendor/ui-workspace/rows/WorkspaceBrowser.tsx` 的注释。
 
 ### 功能
 
@@ -213,7 +218,8 @@ hover 卡片、状态点、行内快捷按钮（置顶/归档）、「展开其�
   `lib/index.js`）；拒绝时按错误码给出通知原因。
 - 官方头部多两个按钮：**重读分组**（重新 GET 分组文档）与 **重新加载页面**（等同 F5）。官方视图选项有自己
   持久化的归档筛选；分组文档里的 `showArchived` 旧偏好不再被界面使用。
-- 分组名称对话框与删除确认使用共享的 `Modal` / `Button` 原语，输入框是插件自己的普通 `<input>`。
+- 分组名称对话框与删除确认使用共享的 `Modal` / `Button` 原语，并采用官方对话框的输入框/错误/删除按钮 CSS 类
+  （与官方编辑工作区、重命名对话框同一外观）。
 
 ### 数据
 
@@ -255,7 +261,8 @@ node --test test                  # host 17 + delete 10 + client 9 = 36 项
 - 会话拖拽排序在同一分组（或同一个“未分组”桶）内有效，不改变归属；归组请用会话菜单里的归入/移出。
 - 分组折叠状态是页面本地状态；不监听外部写入的分组文档，其它进程改写后请点头部的“重读分组”或刷新页面；
   页面下一次保存仍会整份覆盖（Host 仍是整份文档语义）。
-- 分组对话框使用共享 `Modal`/`Button`，但属于本插件自己的界面；会话重命名等其它官方对话框来自官方插件。
+- 分组对话框的字段与流程（分组名、删除确认）属于本插件，但控件/样式使用官方对话框 CSS 与共享 primitives；
+  会话重命名等其它官方对话框来自官方插件。
 - 仍需本插件的 Host 半（`lib/index.js`）；永久删除路由语义不变。
 
 ### 许可证

@@ -168,7 +168,7 @@ function registerGroupMenus(ctx, store, translate) {
       const group = store.getSnapshot().doc.groups.find((entry) => entry.id === target.groupId)
       if (group === undefined) return []
       return [
-        { id: 'rename', label: translate('rename'), icon: { key: 'sidebar-groups.group' }, run: () => { store.openRenameGroup(group.id) } },
+        { id: 'rename', label: translate('rename'), icon: { key: 'sidebar-groups.rename-group' }, run: () => { store.openRenameGroup(group.id) } },
         { id: 'delete', label: translate('remove'), icon: { key: 'sidebar-groups.delete-group' }, danger: true, separatorBefore: true, run: () => { store.openDeleteGroup(group.id) } },
       ]
     },
