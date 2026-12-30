@@ -51,7 +51,7 @@ actions.
 - Group rows and dialogs live in `src/client/GroupRows.tsx`, `src/client/GroupDialogs.tsx`,
   `src/client/GroupTree.tsx` (render wiring), `src/client/group-tree-core.js` (pure partition/count plan) and
   `src/client/groups.js` / `groups-core.js`; there is no custom stylesheet. Group rows reuse the official
-  `Rows.module.css` row markup/classes and official folder, chevron and context-menu icons; dialogs reuse the
+  `Rows.module.css` row markup/classes and official layers (group), chevron and context-menu icons; dialogs reuse the
   official `EditProjectDialog.module.css` name-input/error styles, `WorkspaceBrowser.module.css` delete-action
   class and the shared `Modal`/`Button` primitives. The edits inside the vendored official tree are limited to a
   small `SessionTree` call into `GroupTree` (group partition lives in our module now), group props/dialog mount
@@ -77,7 +77,8 @@ mode; keyboard shortcuts; all official context menus and extension slots.
   fixed Ungrouped bucket whenever the Workspace has at least one named group.
 - Group rows are collapsible; the collapsed state is local to the page (not persisted). Group rows follow the
   official Workspace expansion: collapsing a Workspace hides its group rows and Sessions (no empty groups), and
-  expanding it shows them again.
+  expanding it shows them again. Selecting a Session never prevents collapsing its group: the current Session's
+  group auto-expands only while it has no explicit collapse choice, and a reveal request forces it open.
 - The group layer applies inside the official Workspace and Workspace-tree views. Flat view and search results
   stay exactly official (no group rows); sorting, archived filtering and Workspace expansion stay official, and
   Sessions inside a group follow the official order.
@@ -132,12 +133,12 @@ one Workspace and orphan assignments dropped with warnings. `DSH_HOME` falls bac
 ```powershell
 pnpm install                      # esbuild / clsx / fuzzysort (dev only)
 node scripts/build-client.mjs     # builds lib/client.js from src/client + src/vendor
-node --test test                  # host 17 + delete 10 + client 10 = 37 tests
+node --test test                  # host 17 + delete 10 + client 11 = 38 tests
 ```
 
 The client tests cover group document helpers, the custom group plan (counts, ungrouped bucket, collapsed
-Workspace), the group store (fetch-backed save/load/error paths), relay mirroring of all six official slots,
-and the built bundle's shape/loader evaluation. Do not edit `lib/client.js`
+Workspace), the auto-expand/collapse policy, the group store (fetch-backed save/load/error paths), relay
+mirroring of all six official slots, and the built bundle's shape/loader evaluation. Do not edit `lib/client.js`
 by hand; edit `src/client` or the vendored source and rebuild. On a DSH upgrade, re-check the vendored official
 source against the new `dsh-client-ui-workspace` package and update `src/vendor/ui-workspace`.
 
@@ -198,7 +199,7 @@ see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
   归入/移出分组、永久删除会话。官方 ui-workspace 的动作和其它插件的动作全部原样出现。
 - 分组行、对话框、分组文档 store 位于 `src/client/GroupRows.tsx`、`GroupDialogs.tsx`、`GroupTree.tsx`（渲染接线）、
   `group-tree-core.js`（纯分区/计数计划）、`groups.js` / `groups-core.js`，**没有自定义样式表**：分组行复用官方
-  `Rows.module.css` 的行结构/类名与官方文件夹、箭头、菜单图标；对话框复用官方 `EditProjectDialog.module.css` 的
+  `Rows.module.css` 的行结构/类名与官方 layers（分组）、箭头、菜单图标；对话框复用官方 `EditProjectDialog.module.css` 的
   输入框/错误样式、`WorkspaceBrowser.module.css` 的删除按钮样式与共享 `Modal`/`Button`；对 vendored 官方树的改动
   已收敛为 `SessionTree` 里调用 `GroupTree` 的一小段接线、分组 props/对话框挂载与中转槽名，见
   `src/vendor/ui-workspace/rows/WorkspaceBrowser.tsx` 的注释。
@@ -217,7 +218,8 @@ hover 卡片、状态点、行内快捷按钮（置顶/归档）、「展开其�
 - 会话菜单里的 **归入“…”** 与 **移出分组**。工作区只要定义了命名分组，未归属的会话就显示在固定的“未分组”
   桶里。
 - 分组行可折叠/展开；折叠状态是页面本地状态，不持久化。分组行跟随官方 Workspace 展开状态：折叠工作区时
-  分组行与会话一起隐藏（不再出现空分组 0 条），展开后恢复。
+  分组行与会话一起隐藏（不再出现空分组 0 条），展开后恢复。选中会话不妨碍折叠其所在分组：当前会话的分组
+  仅在没有显式折叠选择时自动展开，显式折叠会保留；只有 reveal 请求会强制展开。
 - 分组层只作用于官方的“按工作区 / 按工作区树”视图；**单列表**和**搜索结果**完全保持官方行为（没有分组行）；
   排序、归档筛选、工作区展开仍由官方控制，分组内会话跟随官方顺序。
 - 会话菜单里的 **永久删除**：先走官方归档路径，再调 Host 的 `POST /api/session.delete`（仅已归档，见
@@ -253,11 +255,11 @@ revision + 1、原子写）、`POST /api/session.rename`、`POST /api/session.pi
 ```powershell
 pnpm install                      # 仅开发依赖：esbuild / clsx / fuzzysort
 node scripts/build-client.mjs     # 从 src/client + src/vendor 生成 lib/client.js
-node --test test                  # host 17 + delete 10 + client 10 = 37 项
+node --test test                  # host 17 + delete 10 + client 11 = 38 项
 ```
 
-客户端测试覆盖分组成员文档函数、分组分区计划（计数、未分组桶、折叠工作区）、分组 store（基于 fetch 的保存/读取/
-失败路径）、6 个官方槽的中转移镜像，以及构建产物与 `__ModuleLoader__` 加载。**不要手改 `lib/client.js`**；改 `src/client` 或 vendored 源码后重新
+客户端测试覆盖分组成员文档函数、分组分区计划（计数、未分组桶、折叠工作区）、自动展开/折叠策略、分组 store（基于
+fetch 的保存/读取/失败路径）、6 个官方槽的中转移镜像，以及构建产物与 `__ModuleLoader__` 加载。**不要手改 `lib/client.js`**；改 `src/client` 或 vendored 源码后重新
 构建。DSH 升级时对照新版 `dsh-client-ui-workspace` 更新 `src/vendor/ui-workspace`。
 
 ### 边界

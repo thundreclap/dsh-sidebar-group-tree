@@ -49,6 +49,27 @@ export function planCustomGroups(groupState, workspaceId, visibleSessions, allSe
 }
 
 /**
+ * Next page-local custom-group collapse state when the current/revealed Session changes.
+ * Mirrors the official Workspace behavior: an explicit user collapse is kept, the current
+ * Session's group auto-expands only while it has no explicit state, and a reveal request
+ * forces its group open.
+ * @param {Readonly<Record<string, boolean>>} previous - current collapse state.
+ * @param {string | undefined} currentGroupId - custom group holding the current Session.
+ * @param {string | undefined} revealGroupId - custom group holding the Session to reveal.
+ * @returns {Readonly<Record<string, boolean>>} next state (same reference when unchanged).
+ */
+export function nextCustomGroupCollapse(previous, currentGroupId, revealGroupId) {
+  let next = previous
+  if (typeof currentGroupId === 'string' && !Object.prototype.hasOwnProperty.call(next, currentGroupId)) {
+    next = { ...next, [currentGroupId]: false }
+  }
+  if (typeof revealGroupId === 'string' && next[revealGroupId] === true) {
+    next = { ...next, [revealGroupId]: false }
+  }
+  return next
+}
+
+/**
  * The custom group id owning one Session inside one Workspace account, or '' when ungrouped.
  * @param {object | null | undefined} groupState - group store snapshot.
  * @param {string | undefined} workspaceId - official Workspace id.

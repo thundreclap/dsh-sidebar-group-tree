@@ -1,7 +1,7 @@
 /** Group rows inside the official SessionTree: React wiring over group-tree-core.js. */
 import { Fragment, useEffect, useState } from 'react'
 import { CustomGroupRow, UngroupedGroupRow } from './GroupRows.tsx'
-import { planCustomGroups, sessionGroupKey } from './group-tree-core.js'
+import { nextCustomGroupCollapse, planCustomGroups, sessionGroupKey } from './group-tree-core.js'
 
 export { sessionGroupKey }
 
@@ -19,14 +19,10 @@ export function useCustomGroupCollapse(groupState, current, revealSessionId) {
   useEffect(() => {
     const assignments = doc !== null && doc.assignments !== null && typeof doc.assignments === 'object' ? doc.assignments : null
     if (assignments === null) return
-    for (const sessionId of [current, revealSessionId]) {
-      if (sessionId === undefined) continue
-      const groupId = assignments[sessionId]
-      if (typeof groupId === 'string' && collapsedCustomGroups[groupId] === true) {
-        setCollapsedCustomGroups((previous) => previous[groupId] === true ? { ...previous, [groupId]: false } : previous)
-      }
-    }
-  }, [current, revealSessionId, doc, collapsedCustomGroups])
+    const currentGroupId = current === undefined ? undefined : assignments[current]
+    const revealGroupId = revealSessionId === undefined ? undefined : assignments[revealSessionId]
+    setCollapsedCustomGroups((previous) => nextCustomGroupCollapse(previous, currentGroupId, revealGroupId))
+  }, [current, revealSessionId, doc])
   return [collapsedCustomGroups, setCollapsedCustomGroups]
 }
 

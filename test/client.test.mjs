@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import * as core from '../src/client/groups-core.js'
-import { planCustomGroups, sessionGroupKey } from '../src/client/group-tree-core.js'
+import { nextCustomGroupCollapse, planCustomGroups, sessionGroupKey } from '../src/client/group-tree-core.js'
 import { createGroupStore } from '../src/client/groups.js'
 import * as relay from '../src/client/relay.js'
 
@@ -95,6 +95,17 @@ test('planCustomGroups hides groups under a collapsed Workspace and counts all v
   assert.equal(collapsed.ungroupedCollapsed, true)
   assert.equal(sessionGroupKey(state, 'ws-1', 's1'), 'g1')
   assert.equal(sessionGroupKey(state, 'ws-1', 's3'), '', 'another Workspace group never applies here')
+})
+
+test('nextCustomGroupCollapse respects a user collapse and still expands reveal targets', () => {
+  assert.deepEqual(nextCustomGroupCollapse({}, 'g1', undefined), { g1: false })
+  const collapsed = { g1: true }
+  const kept = nextCustomGroupCollapse(collapsed, 'g1', undefined)
+  assert.equal(kept, collapsed, 'a selected Session does not fight the user collapse')
+  assert.equal(kept.g1, true)
+  assert.deepEqual(nextCustomGroupCollapse(collapsed, 'g1', 'g1'), { g1: false }, 'a reveal request forces the group open')
+  assert.deepEqual(nextCustomGroupCollapse({ g1: false }, 'g2', undefined), { g1: false, g2: false })
+  assert.deepEqual(nextCustomGroupCollapse({ g1: true }, 'g2', undefined), { g1: true, g2: false })
 })
 
 test('group store loads the Host document and persists whole-document mutations', async () => {
