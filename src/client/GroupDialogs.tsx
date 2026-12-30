@@ -70,6 +70,15 @@ function DeleteDialog({ group, onConfirm, onClose, t }) {
 }
 
 /**
+ * Inline error line for group-store failures, using the official dialog error style.
+ * @param {{ message?: string }} props
+ */
+export function GroupError({ message }) {
+  if (typeof message !== 'string' || message === '') return null
+  return <div className={browserCss.renameError} role="alert" style={{ padding: '4px 12px 6px', marginTop: 0 }}>{message}</div>
+}
+
+/**
  * Render the open group dialog from the group store's UI state.
  * @param {{ ui: object | null, doc: object, actions: any, t: any }} props
  */

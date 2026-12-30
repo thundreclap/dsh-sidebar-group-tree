@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import * as core from '../src/client/groups-core.js'
+import { planCustomGroups, sessionGroupKey } from '../src/client/group-tree-core.js'
 import { createGroupStore } from '../src/client/groups.js'
 import * as relay from '../src/client/relay.js'
 
@@ -65,6 +66,35 @@ test('group mutations validate names per Workspace and keep assignments consiste
   const cleaned = core.withoutGroup(doc, id)
   assert.deepEqual(cleaned.groups, [])
   assert.deepEqual(cleaned.assignments, {})
+})
+
+test('planCustomGroups hides groups under a collapsed Workspace and counts all visible sessions', () => {
+  const state = {
+    doc: {
+      groups: [
+        { id: 'g1', workspaceId: 'ws-1', name: 'A', order: 1 },
+        { id: 'g2', workspaceId: 'ws-2', name: 'B', order: 2 },
+      ],
+      assignments: { s1: 'g1', s2: 'g1', s3: 'g2' },
+      preferences: {},
+    },
+  }
+  const visible = [{ id: 's1' }, { id: 's2' }, { id: 's4' }]
+  const all = [{ id: 's1' }, { id: 's2' }, { id: 's4' }, { id: 's5' }]
+  const plan = planCustomGroups(state, 'ws-1', visible, all, {}, true)
+  assert.ok(plan)
+  assert.equal(plan.groups.length, 1)
+  assert.deepEqual(plan.groups[0].rows.map((node) => node.id), ['s1', 's2'])
+  assert.equal(plan.groups[0].count, 2, 'counts all visible sessions, not only rendered rows')
+  assert.deepEqual(plan.unassigned.map((node) => node.id), ['s4'])
+  assert.equal(plan.unassignedCount, 2)
+  assert.equal(planCustomGroups(state, 'ws-1', visible, all, {}, false), null, 'a collapsed Workspace shows no custom group rows')
+  assert.equal(planCustomGroups(state, 'ws-3', visible, all, {}, true), null, 'a Workspace without groups keeps official rows')
+  const collapsed = planCustomGroups(state, 'ws-1', visible, all, { g1: true, '__ungrouped__:ws-1': true }, true)
+  assert.equal(collapsed.groups[0].collapsed, true)
+  assert.equal(collapsed.ungroupedCollapsed, true)
+  assert.equal(sessionGroupKey(state, 'ws-1', 's1'), 'g1')
+  assert.equal(sessionGroupKey(state, 'ws-1', 's3'), '', 'another Workspace group never applies here')
 })
 
 test('group store loads the Host document and persists whole-document mutations', async () => {

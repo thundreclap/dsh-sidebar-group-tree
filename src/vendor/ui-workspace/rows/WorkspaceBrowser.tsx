@@ -4,11 +4,10 @@
  * @see [Header actions](../../../README.md#header-actions)
  */
 import {
-  Fragment, type ComponentProps, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState,
+  type ComponentProps, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState,
 } from 'react'
-import { GroupDialogs } from '../../../client/GroupDialogs.tsx'
-import { CustomGroupRow, UngroupedGroupRow } from '../../../client/GroupRows.tsx'
-import { UNGROUPED_WORKSPACE } from '../../../client/groups-core.js'
+import { GroupDialogs, GroupError } from '../../../client/GroupDialogs.tsx'
+import { buildCustomGroupRows, sessionGroupKey, useCustomGroupCollapse } from '../../../client/GroupTree.tsx'
 import clsx from 'clsx'
 import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
 import {
@@ -369,7 +368,7 @@ function SessionTree({
   const [storedWatermarks, setStoredWatermarks] = useState<Readonly<Record<string, number>>>({})
   // Advances on user-driven watermark changes so AnimatedRows settles them; automatic raises animate.
   const [watermarkMotionKey, setWatermarkMotionKey] = useState(0)
-  const [collapsedCustomGroups, setCollapsedCustomGroups] = useState<Readonly<Record<string, boolean>>>({})
+  const [collapsedCustomGroups, setCollapsedCustomGroups] = useCustomGroupCollapse(groupState, current, revealSessionId)
   // Transient drag marker state; the selected mode owns the resulting order.
   const [drag, setDrag] = useState<DragState | null>(null)
   const sessionDropCommitted = useRef(false)
@@ -419,18 +418,6 @@ function SessionTree({
       }
     }
   }, [groupExpansion, parents, revealGroup, setGroupExpanded])
-  const customGroupDoc = groupState?.doc ?? null
-  const groupWorkspaceKeyOf = (group: GroupNode): string => group.workspaceId ?? UNGROUPED_WORKSPACE
-  useEffect(() => {
-    if (customGroupDoc === null || customGroupDoc.assignments === null || typeof customGroupDoc.assignments !== 'object') return
-    for (const sessionId of [current, revealSessionId]) {
-      if (sessionId === undefined) continue
-      const customGroupId = customGroupDoc.assignments[sessionId]
-      if (typeof customGroupId === 'string' && collapsedCustomGroups[customGroupId] === true) {
-        setCollapsedCustomGroups((previous) => previous[customGroupId] === true ? { ...previous, [customGroupId]: false } : previous)
-      }
-    }
-  }, [current, revealSessionId, customGroupDoc, collapsedCustomGroups])
   const baselines = new Map(groups.map(group => [group.key, Math.max(SESSION_WATERMARK_BASE, requiredWatermark(
     group.sessions,
     current,
@@ -511,6 +498,7 @@ function SessionTree({
     && workspaceDrag.over.half === 'before'
 
   const rowKeys: string[] = groups.length === 0 ? ['empty'] : []
+  const translateGroup = typeof groupT === 'function' ? groupT : t
   const renderGroup = (group: GroupNode, depth: number): ReactNode => {
     const workspaceId = group.workspaceId
     const children = childrenByParent.get(group.key) ?? []
@@ -522,18 +510,6 @@ function SessionTree({
     rowKeys.push(`workspace:${group.key}`)
     const childRows = group.expanded ? children.map(child => renderGroup(child, depth + 1)) : []
     const sessions = visible.rows
-    const accountKey = workspaceId ?? UNGROUPED_WORKSPACE
-    const assignments = customGroupDoc !== null && customGroupDoc.assignments !== null && typeof customGroupDoc.assignments === 'object'
-      ? customGroupDoc.assignments
-      : {}
-    const customGroups = customGroupDoc !== null && Array.isArray(customGroupDoc.groups)
-      ? customGroupDoc.groups.filter((entry: any) => entry.workspaceId === accountKey)
-        .slice().sort((left: any, right: any) => left.order - right.order || left.name.localeCompare(right.name))
-      : []
-    const nodeGroupKey = (node: SessionNode): string => {
-      const assigned = assignments[node.id]
-      return typeof assigned === 'string' && customGroups.some((entry: any) => entry.id === assigned) ? assigned : ''
-    }
     const workspaceMarker = workspaceId !== undefined && workspaceDrag?.over?.id === workspaceId
       ? workspaceDrag.over.half
       : null
@@ -567,7 +543,7 @@ function SessionTree({
     // reorder only within their leading pinned block. Factored out so custom
     // group sections render the same official SessionNodeItem unchanged.
     const renderSessionRow = (node: SessionNode): ReactNode => {
-      const nodeGroup = nodeGroupKey(node)
+      const nodeGroup = sessionGroupKey(groupState, workspaceId, node.id)
       const sameGroupDrag = drag !== null && drag.accountKey === group.key && (drag.groupId ?? '') === nodeGroup
       const compatibleTarget = sameGroupDrag && drag.pinned === node.pinned
       const normalizeHalf = (half: 'before' | 'after'): 'before' | 'after' =>
@@ -615,80 +591,28 @@ function SessionTree({
         />
       )
     }
-    // Custom group layer: when this Workspace account has named groups, partition
-    // the official visible session rows into those groups + the fixed Ungrouped
-    // bucket. Without any named group the official rows render exactly as shipped.
-    let customGroupRows: ReactNode = null
-    if (customGroups.length > 0) {
-      const buckets = new Map<string, SessionNode[]>(customGroups.map((entry: any) => [entry.id, []]))
-      const unassigned: SessionNode[] = []
-      for (const node of sessions) {
-        const bucket = buckets.get(assignments[node.id] as string)
-        if (bucket === undefined) unassigned.push(node)
-        else bucket.push(node)
-      }
-      // Counts follow the official workspace-count convention: every visible
-      // session in the group, including rows still hidden by the watermark.
-      const groupCounts = new Map<string, number>(customGroups.map((entry: any) => [entry.id, 0]))
-      let unassignedCount = 0
-      for (const node of group.sessions) {
-        const key = nodeGroupKey(node)
-        if (key === '') unassignedCount += 1
-        else groupCounts.set(key, (groupCounts.get(key) ?? 0) + 1)
-      }
-      const ungroupedStateKey = `__ungrouped__:${accountKey}`
-      const ungroupedCollapsed = collapsedCustomGroups[ungroupedStateKey] === true
-      for (const customGroup of customGroups) {
-        rowKeys.push(`custom-group:${customGroup.id}`)
-        if (collapsedCustomGroups[customGroup.id] !== true) {
-          for (const node of buckets.get(customGroup.id) ?? []) rowKeys.push(`session:${node.id}`)
-        }
-      }
-      if (unassignedCount > 0) {
-        rowKeys.push(`custom-ungrouped:${group.key}`)
-        if (!ungroupedCollapsed) for (const node of unassigned) rowKeys.push(`session:${node.id}`)
-      }
-      const translateGroup = typeof groupT === 'function' ? groupT : t
-      customGroupRows = (
-        <>
-          {customGroups.map((customGroup: any) => {
-            const rows = buckets.get(customGroup.id) ?? []
-            const collapsedGroup = collapsedCustomGroups[customGroup.id] === true
-            return (
-              <Fragment key={`custom-group:${customGroup.id}`}>
-                <CustomGroupRow
-                  group={customGroup}
-                  count={groupCounts.get(customGroup.id) ?? rows.length}
-                  collapsed={collapsedGroup}
-                  onToggle={() => setCollapsedCustomGroups((previous) => ({ ...previous, [customGroup.id]: previous[customGroup.id] !== true }))}
-                  renderFactorySlot={renderFactorySlot}
-                  useContextMenu={useContextMenu}
-                  useContextMenuOpener={useContextMenuOpener}
-                  t={translateGroup}
-                />
-                {collapsedGroup ? null : rows.map(renderSessionRow)}
-              </Fragment>
-            )
-          })}
-          {unassignedCount > 0 && (
-            <Fragment key={`custom-ungrouped:${group.key}`}>
-              <UngroupedGroupRow
-                label={translateGroup('ungrouped')}
-                count={unassignedCount}
-                collapsed={ungroupedCollapsed}
-                rowKey={`custom-ungrouped:${group.key}`}
-                onToggle={() => setCollapsedCustomGroups((previous) => ({ ...previous, [ungroupedStateKey]: previous[ungroupedStateKey] !== true }))}
-              />
-              {ungroupedCollapsed ? null : unassigned.map(renderSessionRow)}
-            </Fragment>
-          )}
-        </>
-      )
-    }
-    if (customGroupRows === null) {
+    const grouped = buildCustomGroupRows({
+      expanded: group.expanded,
+      groupState,
+      workspaceId,
+      groupKey: group.key,
+      visibleSessions: sessions,
+      allSessions: group.sessions,
+      collapsedCustomGroups,
+      setCollapsedCustomGroups,
+      renderSessionRow,
+      renderFactorySlot,
+      useContextMenu,
+      useContextMenuOpener,
+      t: translateGroup,
+    })
+    if (grouped !== null) {
+      for (const key of grouped.rowKeys) rowKeys.push(key)
+    } else {
       for (const node of sessions) rowKeys.push(`session:${node.id}`)
     }
     if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`)
+    const customGroupRows = grouped === null ? null : grouped.node
     return (
     // Group section: header, descendant Workspaces, and own Session rows. The
     // inter-group breathing room is the section's own margin
@@ -1595,7 +1519,7 @@ export function WorkspaceBrowser({
 
       {/* Always-mounted seat keeps the region's flex slot while the list
           itself is wide-only. */}
-      {groupState?.error ? <div className={css.renameError} role="alert" style={{ padding: '4px 12px 6px', marginTop: 0 }}>{groupState.error}</div> : null}
+      <GroupError message={groupState?.error} />
       <div
         ref={wide ? bindScrollerRef : undefined}
         className={clsx(css.listArea, collapsed && css.collapsing)}

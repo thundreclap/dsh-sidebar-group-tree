@@ -80,7 +80,6 @@ export function createGroupStore({ translate, fetchImpl = (...args) => fetch(...
     getSnapshot,
     subscribe,
     load,
-    reload: load,
     /**
      * Create a group inside a Workspace.
      * @param {string} workspaceId - owning Workspace account.
