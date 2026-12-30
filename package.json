@@ -1,8 +1,8 @@
 {
   "name": "dsh-sidebar-groups",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Local DSH Web GUI plugin: replaces the official sidebar browser with a three-level Workspace → group → Session tree, where groups are your own named folders stored in one host-side JSON file",
+  "description": "Local DSH Web GUI plugin: the official ui-workspace sidebar (vendored source, built with esbuild) plus per-Workspace named session groups stored in one host-side JSON file",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -33,10 +33,18 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "src"
   ],
   "scripts": {
-    "test": "node test/host.test.mjs && node test/delete.test.mjs && node test/client.test.mjs"
+    "build:client": "node scripts/build-client.mjs",
+    "test": "node scripts/build-client.mjs && node --test test"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "clsx": "^2.1.1",
+    "esbuild": "^0.28.2",
+    "fuzzysort": "4.0.2"
+  }
 }
