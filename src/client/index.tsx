@@ -4,7 +4,6 @@ import { RELAY_DECLARATIONS, RELAY_SOURCES, RELAY_SLOT, installSlotRelay, instal
 import { DICTS } from './locales.ts'
 import { createGroupStore } from './groups.js'
 import { ICON_COMPONENTS } from './icons.tsx'
-import { ReloadGroupsButton, ReloadPageButton } from './HeaderActions.tsx'
 import {
   UNGROUPED_WORKSPACE, emptyDocument, groupIdForSession, groupNameProblem, groupsForWorkspace, normalizeDocument,
   withAddedGroup, withAssignment, withRenamedGroup, withoutGroup,
@@ -205,28 +204,6 @@ function registerGroupMenus(ctx, store, translate) {
   }), 'sidebar-groups: delete session menu')
 }
 
-/** Register refresh-groups and reload-page buttons into the official sidebar header slot. */
-function registerHeaderActions(ctx, groupStore) {
-  ctx.slots.inject('sidebar.workspaces.header.action', () => {
-    const disposers = [
-      ctx.slots.register({
-        name: 'sidebar.workspaces.header.action',
-        id: 'sidebar-groups.reload-groups',
-        order: 900,
-        locale: NS,
-        inject: () => ({ reloadGroups: () => { void groupStore.reload() } }),
-      }, ReloadGroupsButton),
-      ctx.slots.register({
-        name: 'sidebar.workspaces.header.action',
-        id: 'sidebar-groups.reload-page',
-        order: 910,
-        locale: NS,
-      }, ReloadPageButton),
-    ]
-    return () => { for (const dispose of disposers) { try { dispose() } catch { /* already withdrawn */ } } }
-  })
-}
-
 /** Register the small line icons our context-menu actions name. */
 function registerMenuIcons(ctx) {
   ctx.slots.inject('contextMenu.icon', () => {
@@ -321,7 +298,6 @@ export function apply(ctx) {
   const translate = ctx.locale.bind(NS)
   const groupStore = createGroupStore({ translate })
   void groupStore.load()
-  registerHeaderActions(ctx, groupStore)
   registerMenuIcons(ctx)
   registerGroupMenus(ctx, groupStore, translate)
   installOfficialBrowser(ctx, groupStore, translate)

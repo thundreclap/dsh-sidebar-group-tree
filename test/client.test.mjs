@@ -280,12 +280,13 @@ test('built bundle keeps the official sidebar feature set behind our relay and g
     'contextMenus.register',
     'sidebar-groups.assign',
     'sidebar-groups.delete-session',
-    'sidebar-groups.reload-groups',
     'createGroupStore',
   ]) assert.ok(source.includes(marker), `missing bundle marker ${marker}`)
   for (const shared of ['react', 'react/jsx-runtime', '@deepseek-ai/dsh-client-ui-primitives/client', '@deepseek-ai/dsh-client-store']) {
     assert.ok(source.includes(`require("${shared}")`), `missing shared require ${shared}`)
   }
+  assert.doesNotMatch(source, /sidebar-groups\.reload-groups/, 'the reload-groups header action is removed')
+  assert.doesNotMatch(source, /sidebar-groups\.reload-page/, 'the reload-page header action is removed')
   assert.doesNotMatch(source, /require\("@deepseek-ai\/dsh-client-ui-workspace"/)
 })
 

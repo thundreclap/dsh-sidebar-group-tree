@@ -80,9 +80,8 @@ mode; keyboard shortcuts; all official context menus and extension slots.
 - **Permanent delete** in the Session context menu, through the official archive path plus the Host
   `POST /api/session.delete` route (archived-only; see `lib/index.js`). Refusals are shown as a notice with the
   mapped reason.
-- Two extra header actions in the official header: **reload groups** (re-reads the Host group document) and
-  **reload page** (same as F5). The official View options menu has its own persisted archive filter; the old
-  `showArchived` preference in the group document is no longer used by the UI.
+- The official View options menu has its own persisted archive filter; the old `showArchived` preference in
+  the group document is no longer used by the UI.
 - Group name dialog and deletion confirmation use the shared `Modal` / `Button` primitives with the official
   dialog input/error/delete-action CSS classes (same look as the official Edit workspace / rename dialogs).
 
@@ -143,9 +142,9 @@ source against the new `dsh-client-ui-workspace` package and update `src/vendor/
   ungrouped. Sorting/archived filtering/order remain official.
 - Session drag reordering works inside the same custom group (or the same Ungrouped bucket); it does not change
   group assignment. Use the Session menu's File into / Remove from group for that.
-- Group collapse state is page-local; group document changes from another writer are not watched. Use the header
-  **reload groups** action or reload the page to pick up external writes. The page still wins on its next save
-  (same host-side whole-document semantics as before).
+- Group collapse state is page-local; group document changes from another writer are not watched. Reload the
+  page to pick up external writes. The page still wins on its next save (same host-side whole-document
+  semantics as before).
 - Group dialogs use the official dialog CSS and shared primitives, but their fields/flow (group name, delete
   confirmation) are this plugin's; Session rename and other official dialogs come from the official plugin.
 - This plugin still needs its Host half (`lib/index.js`); the permanent-delete route is unchanged.
@@ -216,8 +215,7 @@ hover 卡片、状态点、行内快捷按钮（置顶/归档）、「展开其�
   排序、归档筛选、工作区展开仍由官方控制，分组内会话跟随官方顺序。
 - 会话菜单里的 **永久删除**：先走官方归档路径，再调 Host 的 `POST /api/session.delete`（仅已归档，见
   `lib/index.js`）；拒绝时按错误码给出通知原因。
-- 官方头部多两个按钮：**重读分组**（重新 GET 分组文档）与 **重新加载页面**（等同 F5）。官方视图选项有自己
-  持久化的归档筛选；分组文档里的 `showArchived` 旧偏好不再被界面使用。
+- 官方视图选项有自己持久化的归档筛选；分组文档里的 `showArchived` 旧偏好不再被界面使用。
 - 分组名称对话框与删除确认使用共享的 `Modal` / `Button` 原语，并采用官方对话框的输入框/错误/删除按钮 CSS 类
   （与官方编辑工作区、重命名对话框同一外观）。
 
@@ -259,7 +257,7 @@ node --test test                  # host 17 + delete 10 + client 9 = 36 项
 
 - 分组只在“按工作区 / 按工作区树”视图里显示；单列表与搜索结果保持官方行为、不显示分组。
 - 会话拖拽排序在同一分组（或同一个“未分组”桶）内有效，不改变归属；归组请用会话菜单里的归入/移出。
-- 分组折叠状态是页面本地状态；不监听外部写入的分组文档，其它进程改写后请点头部的“重读分组”或刷新页面；
+- 分组折叠状态是页面本地状态；不监听外部写入的分组文档，其它进程改写后请刷新页面；
   页面下一次保存仍会整份覆盖（Host 仍是整份文档语义）。
 - 分组对话框的字段与流程（分组名、删除确认）属于本插件，但控件/样式使用官方对话框 CSS 与共享 primitives；
   会话重命名等其它官方对话框来自官方插件。
